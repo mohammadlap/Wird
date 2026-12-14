@@ -1,0 +1,246 @@
+/* ==========================================================================
+   WIRD | وِرد — Settings, Preferences, Reminders & Verified Sources Page
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const WIRD = (global.WIRD = global.WIRD || {});
+  WIRD.Pages = WIRD.Pages || {};
+
+  function render() {
+    const root = document.getElementById('page-settings');
+    if (!root) return;
+
+    const state = WIRD.Store.getState();
+    const isDark = state.theme === 'dark';
+    const rem = state.settings.reminders || {};
+    const supportsVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    const pState = WIRD.PrayerStore ? WIRD.PrayerStore.getPrayerState() : null;
+    const pCityObj = pState ? WIRD.CitiesData.findCity(pState.countryCode, pState.cityId) : null;
+
+    root.innerHTML = `
+      <section class="section-header">
+        <div>
+          <h1 class="section-title">${WIRD.UI.icon('settings')} <span>الإعدادات</span></h1>
+          <p class="section-subtitle">تخصيص المظهر والتنبيهات والأهداف وإدارة بياناتك المحلية</p>
+        </div>
+      </section>
+
+      <div class="settings-list">
+        <!-- Theme Mode -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>الوضع الليلي (Dark Mode)</h4>
+            <p>مريح للعين في الإضاءة المنخفضة مع حفظ اختيارك تلقائياً</p>
+          </div>
+          <label class="switch" aria-label="تفعيل الوضع الليلي">
+            <input type="checkbox" id="setting-dark-mode" ${isDark ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Haptic Vibration -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>الاهتزاز عند التسبيح والذكر</h4>
+            <p>${supportsVibrate ? 'اهتزاز لطيف عند الضغط (يعمل على الأجهزة الداعمة)' : 'الاهتزاز مفعّل في الإعدادات (يظهر أثره على الهواتف الداعمة)'}</p>
+          </div>
+          <label class="switch" aria-label="تفعيل الاهتزاز">
+            <input type="checkbox" id="setting-vibration" ${state.settings.vibration ? 'checked' : ''} />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Prayer & Adhan Settings Shortcut Card -->
+        ${pState && pCityObj ? `
+          <section class="card">
+            <div class="section-header" style="margin-bottom:10px;">
+              <div>
+                <h3 style="margin:0;font-size:1rem;">إعدادات الصلاة والأذان</h3>
+                <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-muted);">
+                  المدينة: <strong>${WIRD.Arabic.escapeHtml(pCityObj.country.name)} — ${WIRD.Arabic.escapeHtml(pCityObj.city.name)}</strong> • طريقة الحساب: ${WIRD.Arabic.escapeHtml((WIRD.CALC_METHODS.find(m => m.id === pState.methodId) || WIRD.CALC_METHODS[0]).shortName)}
+                </p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="settings-open-prayer-btn">إعدادات الصلاة الكاملة</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="settings-change-city-btn">تغيير الدولة والمدينة</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="settings-test-prayer-notif">اختبار إشعار الصلاة</button>
+            </div>
+          </section>
+        ` : ''}
+
+        <!-- Daily Goals -->
+        <section class="card">
+          <h3 style="margin:0 0 12px;font-size:1rem;">الأهداف اليومية</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+            <div class="input-group">
+              <label class="input-label" for="setting-tasbih-goal">هدف التسبيح اليومي</label>
+              <input type="number" min="1" max="100000" id="setting-tasbih-goal" class="input-field" value="${Number(state.settings.dailyTasbihGoal || 100)}" />
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="setting-adhkar-goal">هدف الأذكار اليومي</label>
+              <input type="number" min="1" max="200" id="setting-adhkar-goal" class="input-field" value="${Number(state.settings.dailyAdhkarGoal || 10)}" />
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-primary btn-sm" id="save-goals-btn">حفظ الأهداف اليومية</button>
+          </div>
+        </section>
+
+        <!-- Optional Reminders -->
+        <section class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0;font-size:1rem;">التذكيرات الاختيارية للأذكار</h3>
+              <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-muted);">تنبيه لطيف داخل التطبيق وإشعار المتصفح عند فتح التطبيق في الوقت المحدد</p>
+            </div>
+            <label class="switch" aria-label="تفعيل التذكيرات">
+              <input type="checkbox" id="setting-reminders-enabled" ${rem.enabled ? 'checked' : ''} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+            <div class="input-group">
+              <label class="input-label" for="rem-morning">أذكار الصباح</label>
+              <input type="time" id="rem-morning" class="input-field" value="${WIRD.Arabic.escapeHtml(rem.morningTime || '06:30')}" />
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="rem-evening">أذكار المساء</label>
+              <input type="time" id="rem-evening" class="input-field" value="${WIRD.Arabic.escapeHtml(rem.eveningTime || '17:30')}" />
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="rem-sleep">أذكار النوم</label>
+              <input type="time" id="rem-sleep" class="input-field" value="${WIRD.Arabic.escapeHtml(rem.sleepTime || '22:30')}" />
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm" id="test-reminder-btn">اختبار التنبيه</button>
+            <button type="button" class="btn btn-primary btn-sm" id="save-reminders-btn">حفظ مواعيد التذكير</button>
+          </div>
+        </section>
+
+        <!-- Weekly Friday Reminder Quick Link -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>تذكير يوم الجمعة الأسبوعي</h4>
+            <p>ضبط أوقات التذكير بسورة الكهف والصلاة على النبي ﷺ ومتابعة سنن الجمعة</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="settings-open-friday-btn">إعدادات الجمعة</button>
+        </div>
+
+        <!-- Reset Statistics -->
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>إعادة ضبط الإحصائيات</h4>
+            <p>تصفير عداد التسبيحات الإجمالي واليومي وسجل الأيام السابقة</p>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="reset-all-stats-btn">إعادة الضبط</button>
+        </div>
+
+        <!-- About App & Verified Sources -->
+        <section class="card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+            <div style="width:46px;height:46px;border-radius:14px;background:var(--bg-header-grad);display:grid;place-items:center;padding:7px;flex-shrink:0;">
+              <img src="./assets/icons/logo.svg" alt="شعار وِرد" />
+            </div>
+            <div>
+              <h3 style="margin:0;font-size:1.06rem;">عن تطبيق وِرد | WIRD</h3>
+              <p style="margin:2px 0 0;font-size:0.82rem;color:var(--text-muted);">منصة المسبحة الذكية والأذكار والأحاديث الصحيحة — يعمل محلياً دون حساب ودون إنترنت بعد التثبيت</p>
+            </div>
+          </div>
+          <div class="card-soft" style="font-size:0.86rem;line-height:1.8;">
+            <strong>مصادر المحتوى المعتمدة:</strong>
+            <ul style="margin:6px 0 0;padding-right:18px;color:var(--text-secondary);">
+              <li>القرآن الكريم كاملاً بالرسم العثماني (114 سورة، 6,236 آية، 604 صفحات) وفق مصحف المدينة المنورة، مع تلاوات صوتية عبر شبكة Quran Cloud / Islamic Network، والتفسير الميسر الصادر عن مجمع الملك فهد لطباعة المصحف الشريف.</li>
+              <li>الصحيحان: صحيح البخاري وصحيح مسلم.</li>
+              <li>السنن الأربعة والمسانيد المعتمدة: سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، ومسند الإمام أحمد.</li>
+              <li>كتاب «حصن المسلم من أذكار الكتاب والسنة» مع تدقيق درجات الأحاديث والاقتصار على الصحيح والحسن الثابت.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    `;
+
+    root.querySelector('#settings-open-prayer-btn')?.addEventListener('click', () => WIRD.Router.navigate('prayer'));
+    root.querySelector('#settings-open-friday-btn')?.addEventListener('click', () => WIRD.Router.navigate('friday'));
+    root.querySelector('#settings-change-city-btn')?.addEventListener('click', () => WIRD.Pages.Prayer.openCitySelectorModal());
+    root.querySelector('#settings-test-prayer-notif')?.addEventListener('click', () => WIRD.AdhanPlayer.testAlertPreview());
+
+    root.querySelector('#setting-dark-mode')?.addEventListener('change', (e) => {
+      const nextTheme = e.target.checked ? 'dark' : 'light';
+      WIRD.App.applyTheme(nextTheme);
+      WIRD.Notify.toast(nextTheme === 'dark' ? 'تم تفعيل الوضع الليلي' : 'تم تفعيل الوضع الفاتح');
+    });
+
+    root.querySelector('#setting-vibration')?.addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      WIRD.Store.updateState((s) => {
+        s.settings.vibration = enabled;
+      });
+      if (enabled) WIRD.Notify.vibrate(20);
+      WIRD.Notify.toast(enabled ? 'تم تفعيل الاهتزاز' : 'تم إيقاف الاهتزاز');
+    });
+
+    root.querySelector('#save-goals-btn')?.addEventListener('click', () => {
+      const tasbihVal = Math.max(1, parseInt(document.getElementById('setting-tasbih-goal')?.value, 10) || 100);
+      const adhkarVal = Math.max(1, parseInt(document.getElementById('setting-adhkar-goal')?.value, 10) || 10);
+      WIRD.Store.updateState((s) => {
+        s.settings.dailyTasbihGoal = tasbihVal;
+        s.settings.dailyAdhkarGoal = adhkarVal;
+      });
+      WIRD.Notify.toast('تم حفظ الأهداف اليومية بنجاح', 'success');
+    });
+
+    const saveReminders = async () => {
+      const enabled = !!document.getElementById('setting-reminders-enabled')?.checked;
+      const morningTime = document.getElementById('rem-morning')?.value || '06:30';
+      const eveningTime = document.getElementById('rem-evening')?.value || '17:30';
+      const sleepTime = document.getElementById('rem-sleep')?.value || '22:30';
+
+      if (enabled) {
+        await WIRD.Reminders.requestNotificationPermission();
+      }
+      WIRD.Store.updateState((s) => {
+        s.settings.reminders.enabled = enabled;
+        s.settings.reminders.morningTime = morningTime;
+        s.settings.reminders.eveningTime = eveningTime;
+        s.settings.reminders.sleepTime = sleepTime;
+      });
+      WIRD.Notify.toast(enabled ? 'تم حفظ وتفعيل التذكيرات الاختيارية' : 'تم حفظ الإعدادات وإيقاف التذكيرات', 'success');
+    };
+
+    root.querySelector('#setting-reminders-enabled')?.addEventListener('change', saveReminders);
+    root.querySelector('#save-reminders-btn')?.addEventListener('click', saveReminders);
+
+    root.querySelector('#test-reminder-btn')?.addEventListener('click', async () => {
+      const perm = await WIRD.Reminders.requestNotificationPermission();
+      WIRD.Notify.toast('تذكير تجريبي: ألا بذكر الله تطمئن القلوب', 'celebrate', 3400);
+      if (perm === 'granted' && 'Notification' in global) {
+        new Notification('وِرد | تذكير الأذكار', {
+          body: 'ألا بذكر الله تطمئن القلوب',
+          icon: './assets/icons/icon-192.png',
+          dir: 'rtl',
+          lang: 'ar'
+        });
+      }
+    });
+
+    root.querySelector('#reset-all-stats-btn')?.addEventListener('click', () => {
+      WIRD.UI.confirmModal({
+        title: 'تأكيد إعادة ضبط الإحصائيات',
+        message: 'سيتم تصفير إجمالي التسبيحات وسجل الأيام السابقة وتقدم أذكار اليوم، مع بقاء المفضلة والإعدادات والتسبيحات المخصصة. هل أنت متأكد؟',
+        confirmLabel: 'نعم، إعادة الضبط',
+        danger: true,
+        onConfirm: () => {
+          WIRD.Store.resetAllStats();
+          WIRD.Notify.toast('تمت إعادة ضبط الإحصائيات');
+          render();
+        }
+      });
+    });
+  }
+
+  WIRD.Pages.Settings = { render };
+})(window);

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="tasbihMist" x1="450" y1="0" x2="450" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B65D7A" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#D9B8A7" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#F7F0EA" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="centerAura" cx="50%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#F7F0EA" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="900" height="380" fill="url(#tasbihMist)" />
+  <rect width="900" height="380" fill="url(#centerAura)" />
+  <!-- Soft distant mosque silhouettes -->
+  <g fill="#493B4D" opacity="0.08">
+    <path d="M295 250 L295 162 C295 152 301 144 305 140 C309 144 315 152 315 162 L315 250 Z" />
+    <path d="M350 250 L350 186 C350 140 412 118 450 118 C488 118 550 140 550 186 L550 250 Z" />
+    <path d="M585 250 L585 162 C585 152 591 144 595 140 C599 144 605 152 605 162 L605 250 Z" />
+  </g>
+  <!-- Delicate corner botanical petal arcs -->
+  <path d="M-10 280 C45 220 110 218 145 250 C100 285 45 298 -10 280 Z" fill="#B65D7A" opacity="0.12" />
+  <path d="M910 280 C855 220 790 218 755 250 C800 285 855 298 910 280 Z" fill="#B65D7A" opacity="0.12" />
+  <path d="M30 165 C65 130 115 132 135 158 C100 180 60 184 30 165 Z" fill="#D9B8A7" opacity="0.22" />
+  <path d="M870 165 C835 130 785 132 765 158 C800 180 840 184 870 165 Z" fill="#D9B8A7" opacity="0.22" />
+</svg>

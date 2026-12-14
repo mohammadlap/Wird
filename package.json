@@ -1,0 +1,9 @@
+{
+  "name": "wird-pwa",
+  "version": "1.3.0",
+  "private": true,
+  "description": "وِرد | WIRD — منصة إسلامية شاملة تعمل دون إنترنت (Pure HTML/CSS/JS PWA)",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  }
+}

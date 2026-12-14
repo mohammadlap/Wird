@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="mosqueGrad" x1="0" y1="0" x2="800" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#493B4D" />
+      <stop offset="60%" stop-color="#764961" />
+      <stop offset="100%" stop-color="#B65D7A" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="320" fill="url(#mosqueGrad)" />
+  <circle cx="200" cy="150" r="130" fill="#F7F0EA" opacity="0.08" />
+  <!-- Clean quiet arches -->
+  <path d="M90 320 L90 200 C90 140 165 110 165 110 C165 110 240 140 240 200 L240 320 Z" fill="#F7F0EA" opacity="0.08" />
+  <path d="M270 320 L270 212 C270 160 335 135 335 135 C335 135 400 160 400 212 L400 320 Z" fill="#F7F0EA" opacity="0.06" />
+  <path d="M510 320 L510 204 C510 156 575 130 610 130 C645 130 710 156 710 204 L710 320 Z" fill="#2F2233" opacity="0.28" />
+  <path d="M610 105 L610 132" stroke="#F7F0EA" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round" />
+</svg>

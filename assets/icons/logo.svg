@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="petalMain" x1="60" y1="14" x2="60" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C97390" />
+      <stop offset="100%" stop-color="#8E415B" />
+    </linearGradient>
+    <linearGradient id="petalSide" x1="20" y1="30" x2="100" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9B8A7" />
+      <stop offset="100%" stop-color="#B65D7A" />
+    </linearGradient>
+  </defs>
+  <!-- Outer soft lotus petals -->
+  <path d="M60 92C38 92 18 76 14 52C28 54 44 66 60 92Z" fill="url(#petalSide)" opacity="0.88" />
+  <path d="M60 92C82 92 102 76 106 52C92 54 76 66 60 92Z" fill="url(#petalSide)" opacity="0.88" />
+  <!-- Mid lotus petals -->
+  <path d="M60 92C38 82 26 56 32 28C46 38 56 60 60 92Z" fill="#B65D7A" />
+  <path d="M60 92C82 82 94 56 88 28C74 38 64 60 60 92Z" fill="#B65D7A" />
+  <!-- Center crown petal -->
+  <path d="M60 16C74 38 74 68 60 94C46 68 46 38 60 16Z" fill="url(#petalMain)" />
+  <!-- Base accent arc -->
+  <path d="M36 99C48 104 72 104 84 99" stroke="#493B4D" stroke-width="4" stroke-linecap="round" opacity="0.7" />
+</svg>

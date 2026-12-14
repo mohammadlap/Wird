@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgMask" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B65D7A" />
+      <stop offset="55%" stop-color="#764961" />
+      <stop offset="100%" stop-color="#493B4D" />
+    </linearGradient>
+    <linearGradient id="lotusM" x1="256" y1="126" x2="256" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDFB" />
+      <stop offset="100%" stop-color="#F7F0EA" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgMask)" />
+  <!-- Safe zone centered at 256,256 inside r=204 -->
+  <path d="M256 344C186 344 132 300 120 236C162 242 208 276 256 344Z" fill="#D9B8A7" opacity="0.88" />
+  <path d="M256 344C326 344 380 300 392 236C350 242 304 276 256 344Z" fill="#D9B8A7" opacity="0.88" />
+  <path d="M256 344C190 316 158 242 174 166C216 194 244 256 256 344Z" fill="#F7F0EA" opacity="0.94" />
+  <path d="M256 344C322 316 354 242 338 166C296 194 268 256 256 344Z" fill="#F7F0EA" opacity="0.94" />
+  <path d="M256 128C298 194 298 278 256 350C214 278 214 194 256 128Z" fill="url(#lotusM)" />
+  <circle cx="226" cy="376" r="6" fill="#D9B8A7" opacity="0.88" />
+  <circle cx="256" cy="382" r="8" fill="#FFFDFB" />
+  <circle cx="286" cy="376" r="6" fill="#D9B8A7" opacity="0.88" />
+</svg>

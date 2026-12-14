@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" preserveAspectRatio="xMidYMid slice" fill="none">
+  <defs>
+    <linearGradient id="hadithBg" x1="0" y1="0" x2="800" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#493B4D" />
+      <stop offset="55%" stop-color="#8B4D66" />
+      <stop offset="100%" stop-color="#C89B8D" />
+    </linearGradient>
+    <radialGradient id="bookHalo" cx="24%" cy="55%" r="48%">
+      <stop offset="0%" stop-color="#F7F0EA" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#8B4D66" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="800" height="320" fill="url(#hadithBg)" />
+  <rect width="800" height="320" fill="url(#bookHalo)" />
+  <!-- Minimalist open book & stand motif -->
+  <g opacity="0.26" transform="translate(86, 118)">
+    <path d="M90 120 L150 68 M150 120 L90 68" stroke="#F7F0EA" stroke-width="7" stroke-linecap="round" />
+    <path d="M24 44 C56 38 92 48 120 68 C148 48 184 38 216 44 L204 96 C174 90 144 98 120 112 C96 98 66 90 36 96 Z" fill="#F7F0EA" />
+  </g>
+  <!-- Botanical lotus leaves -->
+  <path d="M620 270 C650 205 710 185 752 200 C730 250 675 278 620 270 Z" fill="#F7F0EA" opacity="0.14" />
+  <path d="M665 280 C700 228 755 218 790 238 C768 278 712 292 665 280 Z" fill="#D9B8A7" opacity="0.18" />
+  <circle cx="520" cy="160" r="140" stroke="#F7F0EA" stroke-opacity="0.1" stroke-width="1.5" />
+</svg>

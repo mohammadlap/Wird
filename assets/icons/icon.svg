@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B65D7A" />
+      <stop offset="55%" stop-color="#764961" />
+      <stop offset="100%" stop-color="#493B4D" />
+    </linearGradient>
+    <radialGradient id="glowGrad" cx="50%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#F7F0EA" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#F7F0EA" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="lotusLight" x1="256" y1="88" x2="256" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDFB" />
+      <stop offset="100%" stop-color="#F7F0EA" />
+    </linearGradient>
+    <linearGradient id="lotusDusty" x1="120" y1="180" x2="392" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2DDD2" />
+      <stop offset="100%" stop-color="#D9B8A7" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="112" fill="url(#glowGrad)" />
+  <circle cx="256" cy="256" r="196" stroke="#F7F0EA" stroke-opacity="0.14" stroke-width="2" />
+  <!-- Lotus bloom -->
+  <path d="M256 364C166 364 96 306 82 222C136 230 194 274 256 364Z" fill="url(#lotusDusty)" opacity="0.86" />
+  <path d="M256 364C346 364 416 306 430 222C376 230 318 274 256 364Z" fill="url(#lotusDusty)" opacity="0.86" />
+  <path d="M256 364C172 328 130 232 152 132C206 168 242 248 256 364Z" fill="#F7F0EA" opacity="0.93" />
+  <path d="M256 364C340 328 382 232 360 132C306 168 270 248 256 364Z" fill="#F7F0EA" opacity="0.93" />
+  <path d="M256 88C310 172 310 280 256 372C202 280 202 172 256 88Z" fill="url(#lotusLight)" />
+  <!-- Subtle tasbih bead dots beneath lotus -->
+  <circle cx="212" cy="404" r="7" fill="#D9B8A7" opacity="0.85" />
+  <circle cx="234" cy="410" r="8" fill="#F7F0EA" opacity="0.92" />
+  <circle cx="256" cy="412" r="9.5" fill="#FFFDFB" />
+  <circle cx="278" cy="410" r="8" fill="#F7F0EA" opacity="0.92" />
+  <circle cx="300" cy="404" r="7" fill="#D9B8A7" opacity="0.85" />
+</svg>

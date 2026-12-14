@@ -1,0 +1,194 @@
+/* ==========================================================================
+   WIRD | وِرد — Application Bootstrap, Theme, Navigation & PWA Handling
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const WIRD = (global.WIRD = global.WIRD || {});
+
+  let deferredInstallPrompt = null;
+
+  function applyTheme(theme) {
+    const clean = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', clean);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', clean === 'dark' ? '#2A212F' : '#B65D7A');
+    }
+    WIRD.Store.updateState((s) => {
+      s.theme = clean;
+    });
+    syncThemeIcons(clean);
+  }
+
+  function syncThemeIcons(theme) {
+    const iconName = theme === 'dark' ? 'sun' : 'moon';
+    const label = theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الليلي';
+    document.querySelectorAll('[data-theme-toggle-btn]').forEach((btn) => {
+      const iconHost = btn.querySelector('[data-theme-icon]');
+      const textHost = btn.querySelector('[data-theme-label]');
+      if (iconHost) iconHost.innerHTML = WIRD.UI.icon(iconName);
+      if (textHost) textHost.textContent = label;
+    });
+  }
+
+  function openMoreMenuModal() {
+    WIRD.UI.openModal({
+      title: 'أقسام منصة وِرد',
+      bodyHtml: `
+        <div class="more-section-group">
+          <h3 class="more-section-heading">العبادات اليومية</h3>
+          <div class="more-menu-grid-3">
+            <button type="button" class="more-menu-tile" data-more-route="quran">${WIRD.UI.icon('book')}<span>القرآن الكريم</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="tasbih">${WIRD.UI.icon('tasbihBeads')}<span>المسبحة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="adhkar">${WIRD.UI.icon('spark')}<span>الأذكار</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="duas">${WIRD.UI.icon('heart')}<span>الأدعية</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="prayer">${WIRD.UI.icon('sun')}<span>مواقيت الصلاة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="qibla">${WIRD.UI.icon('target')}<span>القبلة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="tracker">${WIRD.UI.icon('check')}<span>متابعة العبادات</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="quran-journey">${WIRD.UI.icon('award')}<span>رحلتي مع القرآن</span></button>
+          </div>
+        </div>
+
+        <div class="more-section-group">
+          <h3 class="more-section-heading">القرآن والعلم الشرعي</h3>
+          <div class="more-menu-grid-3">
+            <button type="button" class="more-menu-tile" data-more-route="hadith">${WIRD.UI.icon('book')}<span>الأحاديث النبوية</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="names">${WIRD.UI.icon('spark')}<span>أسماء الله الحسنى</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="seerah">${WIRD.UI.icon('star')}<span>السيرة النبوية</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="library">${WIRD.UI.icon('book')}<span>المكتبة الإسلامية</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="quiz">${WIRD.UI.icon('award')}<span>اختبر معلوماتك</span></button>
+          </div>
+        </div>
+
+        <div class="more-section-group">
+          <h3 class="more-section-heading">المناسبات والأعمال</h3>
+          <div class="more-menu-grid-3">
+            <button type="button" class="more-menu-tile" data-more-route="friday">${WIRD.UI.icon('sun')}<span>تذكير الجمعة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="calendar">${WIRD.UI.icon('moon')}<span>التقويم الهجري</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="fasting">${WIRD.UI.icon('moon')}<span>الصيام</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="zakat">${WIRD.UI.icon('award')}<span>الزكاة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="charity">${WIRD.UI.icon('heartFilled')}<span>الصدقة والخير</span></button>
+          </div>
+        </div>
+
+        <div class="more-section-group" style="margin-bottom:0;">
+          <h3 class="more-section-heading">التفضيلات والأدوات</h3>
+          <div class="more-menu-grid-3">
+            <button type="button" class="more-menu-tile" data-more-route="stats">${WIRD.UI.icon('chart')}<span>الإحصائيات</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="favorites">${WIRD.UI.icon('heartFilled')}<span>المفضلة</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="search">${WIRD.UI.icon('search')}<span>البحث الشامل</span></button>
+            <button type="button" class="more-menu-tile" data-more-route="settings">${WIRD.UI.icon('settings')}<span>الإعدادات</span></button>
+          </div>
+        </div>
+      `,
+      actionsHtml: `<button type="button" class="btn btn-secondary" id="close-more-modal">إغلاق</button>`,
+      onMount: () => {
+        document.getElementById('close-more-modal')?.addEventListener('click', WIRD.UI.closeModal);
+        document.querySelectorAll('[data-more-route]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-more-route');
+            WIRD.UI.closeModal();
+            WIRD.Router.navigate(target);
+          });
+        });
+      }
+    });
+  }
+
+  function bindNavigation() {
+    document.querySelectorAll('[data-nav-route]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const route = el.getAttribute('data-nav-route');
+        if (route === 'more') {
+          openMoreMenuModal();
+        } else {
+          WIRD.Router.navigate(route);
+        }
+      });
+    });
+
+    document.getElementById('header-search-btn')?.addEventListener('click', () => WIRD.Router.navigate('search'));
+    document.getElementById('header-fav-btn')?.addEventListener('click', () => WIRD.Router.navigate('favorites'));
+    document.getElementById('header-settings-btn')?.addEventListener('click', () => WIRD.Router.navigate('settings'));
+    document.getElementById('desktop-search-btn')?.addEventListener('click', () => WIRD.Router.navigate('search'));
+
+    document.querySelectorAll('[data-theme-toggle-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+    });
+
+    // Modal backdrop close on click outside or Escape
+    const backdrop = document.getElementById('modal-backdrop');
+    backdrop?.addEventListener('click', (e) => {
+      if (e.target === backdrop) WIRD.UI.closeModal();
+    });
+    document.getElementById('modal-close-x')?.addEventListener('click', WIRD.UI.closeModal);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') WIRD.UI.closeModal();
+    });
+  }
+
+  function setupPWA() {
+    if ('serviceWorker' in navigator && /^https?:$/.test(global.location.protocol)) {
+      navigator.serviceWorker
+        .register('./service-worker.js')
+        .catch((err) => console.warn('[WIRD SW] Registration failed:', err));
+    }
+
+    const installBar = document.getElementById('pwa-install-bar');
+    const installBtn = document.getElementById('pwa-install-btn');
+    const dismissBtn = document.getElementById('pwa-dismiss-btn');
+
+    global.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installBar) installBar.classList.add('visible');
+    });
+
+    installBtn?.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const result = await deferredInstallPrompt.userChoice;
+      if (result?.outcome === 'accepted') {
+        WIRD.Notify.toast('جزاك الله خيراً، تم تثبيت تطبيق وِرد بنجاح', 'success');
+      }
+      deferredInstallPrompt = null;
+      installBar?.classList.remove('visible');
+    });
+
+    dismissBtn?.addEventListener('click', () => {
+      installBar?.classList.remove('visible');
+    });
+
+    global.addEventListener('appinstalled', () => {
+      installBar?.classList.remove('visible');
+      deferredInstallPrompt = null;
+    });
+  }
+
+  function init() {
+    const state = WIRD.Store.getState();
+    applyTheme(state.theme || 'light');
+    bindNavigation();
+    WIRD.Router.init();
+    WIRD.Reminders.start();
+    if (WIRD.AdhanPlayer?.startAlertLoop) WIRD.AdhanPlayer.startAlertLoop();
+    setupPWA();
+  }
+
+  WIRD.App = {
+    init,
+    applyTheme,
+    openMoreMenuModal
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(window);

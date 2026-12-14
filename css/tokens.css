@@ -1,0 +1,197 @@
+/* ==========================================================================
+   WIRD | وِرد — Design Tokens & Theme System
+   Palette:
+     Berry Rose   : #B65D7A
+     Deep Plum    : #493B4D
+     Warm Ivory   : #F7F0EA
+     Dusty Rose   : #D9B8A7
+   ========================================================================== */
+
+:root {
+  /* Core Brand Colors */
+  --color-berry: #B65D7A;
+  --color-berry-light: #CE7A95;
+  --color-berry-dark: #94445E;
+  --color-plum: #493B4D;
+  --color-plum-deep: #322736;
+  --color-ivory: #F7F0EA;
+  --color-ivory-light: #FCF9F6;
+  --color-dusty: #D9B8A7;
+  --color-dusty-light: #EEDBD0;
+
+  /* Semantic Surfaces (Light Mode) */
+  --bg-app: #F7F0EA;
+  --bg-pattern: radial-gradient(circle at 85% 8%, rgba(182, 93, 122, 0.08), transparent 45%),
+                radial-gradient(circle at 12% 85%, rgba(217, 184, 167, 0.22), transparent 50%);
+  --bg-surface: #FFFDFB;
+  --bg-surface-muted: #F3EAE3;
+  --bg-surface-glass: rgba(255, 253, 251, 0.88);
+  --bg-header-grad: linear-gradient(135deg, #B65D7A 0%, #7C4A62 55%, #493B4D 100%);
+  --bg-primary-grad: linear-gradient(135deg, #C76D8A 0%, #B65D7A 55%, #9B4964 100%);
+  --bg-plum-grad: linear-gradient(145deg, #57465C 0%, #493B4D 60%, #372B3B 100%);
+  --bg-soft-grad: linear-gradient(135deg, rgba(182, 93, 122, 0.11) 0%, rgba(217, 184, 167, 0.24) 100%);
+
+  /* Text Hierarchy */
+  --text-primary: #493B4D;
+  --text-secondary: #6C5B70;
+  --text-muted: #8E7D92;
+  --text-on-brand: #FFFDFB;
+
+  /* Borders & Dividers */
+  --border-subtle: rgba(73, 59, 77, 0.10);
+  --border-strong: rgba(73, 59, 77, 0.18);
+  --border-accent: rgba(182, 93, 122, 0.28);
+
+  /* Status Colors */
+  --color-success: #3E8E6E;
+  --color-success-bg: rgba(62, 142, 110, 0.12);
+  --color-warning: #B87B3B;
+  --color-warning-bg: rgba(184, 123, 59, 0.14);
+  --color-danger: #B84A58;
+  --color-danger-bg: rgba(184, 74, 88, 0.12);
+
+  /* Shadows */
+  --shadow-xs: 0 2px 8px rgba(73, 59, 77, 0.06);
+  --shadow-sm: 0 6px 18px -4px rgba(73, 59, 77, 0.09);
+  --shadow-md: 0 12px 30px -8px rgba(73, 59, 77, 0.13);
+  --shadow-lg: 0 20px 44px -12px rgba(73, 59, 77, 0.18);
+  --shadow-glow: 0 12px 28px -6px rgba(182, 93, 122, 0.36);
+
+  /* Radii */
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 30px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: 'IBM Plex Sans Arabic', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+  --font-serif: 'Amiri', 'IBM Plex Sans Arabic', serif;
+
+  /* Layout Dimensions */
+  --sidebar-width: 268px;
+  --bottom-nav-height: 70px;
+  --header-height: 64px;
+
+  /* Motion */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 180ms var(--ease-smooth);
+  --transition-base: 260ms var(--ease-smooth);
+
+  color-scheme: light;
+}
+
+/* Dark Mode Palette (Grounded in Deep Plum #493B4D) */
+[data-theme="dark"] {
+  --color-berry: #CD7390;
+  --color-berry-light: #DF8CA7;
+  --color-berry-dark: #A54E6B;
+  --color-dusty: #D9B8A7;
+
+  --bg-app: #1E1722;
+  --bg-pattern: radial-gradient(circle at 85% 8%, rgba(205, 115, 144, 0.12), transparent 46%),
+                radial-gradient(circle at 12% 85%, rgba(73, 59, 77, 0.35), transparent 52%);
+  --bg-surface: #2A212F;
+  --bg-surface-muted: #352A3B;
+  --bg-surface-glass: rgba(42, 33, 47, 0.90);
+  --bg-header-grad: linear-gradient(135deg, #493B4D 0%, #6D445A 55%, #8D4E68 100%);
+  --bg-primary-grad: linear-gradient(135deg, #CF7895 0%, #B65D7A 60%, #984863 100%);
+  --bg-plum-grad: linear-gradient(145deg, #3D3043 0%, #2B2230 100%);
+  --bg-soft-grad: linear-gradient(135deg, rgba(205, 115, 144, 0.14) 0%, rgba(217, 184, 167, 0.10) 100%);
+
+  --text-primary: #F7F0EA;
+  --text-secondary: #DFD0C8;
+  --text-muted: #B19EA8;
+  --text-on-brand: #FFFDFB;
+
+  --border-subtle: rgba(247, 240, 234, 0.09);
+  --border-strong: rgba(247, 240, 234, 0.18);
+  --border-accent: rgba(217, 184, 167, 0.28);
+
+  --color-success: #5DBE95;
+  --color-success-bg: rgba(93, 190, 149, 0.16);
+  --color-warning: #E0A262;
+  --color-warning-bg: rgba(224, 162, 98, 0.16);
+  --color-danger: #E17381;
+  --color-danger-bg: rgba(225, 115, 129, 0.16);
+
+  --shadow-xs: 0 2px 10px rgba(8, 5, 10, 0.32);
+  --shadow-sm: 0 8px 20px -4px rgba(8, 5, 10, 0.42);
+  --shadow-md: 0 14px 32px -8px rgba(8, 5, 10, 0.52);
+  --shadow-lg: 0 22px 48px -12px rgba(8, 5, 10, 0.65);
+  --shadow-glow: 0 12px 30px -6px rgba(205, 115, 144, 0.32);
+
+  color-scheme: dark;
+}
+
+/* Base Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  direction: rtl;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  background-image: var(--bg-pattern);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color var(--transition-base), color var(--transition-base);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-berry);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
