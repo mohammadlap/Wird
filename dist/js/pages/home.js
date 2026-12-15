@@ -335,6 +335,23 @@
         </div>
       </section>
 
+      <!-- Serene Mid-Gap Dhikr Strip -->
+      <aside class="home-dua-strip" aria-label="دعاء">
+        <span class="home-dua-wing" aria-hidden="true">
+          <span class="home-dua-line"></span>
+          <svg class="home-dua-spark" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1z"/>
+          </svg>
+        </span>
+        <p class="home-dua-text">«رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ»</p>
+        <span class="home-dua-wing home-dua-wing--end" aria-hidden="true">
+          <svg class="home-dua-spark" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1z"/>
+          </svg>
+          <span class="home-dua-line"></span>
+        </span>
+      </aside>
+
       <!-- Prayer Times, Next Prayer & Countdown -->
       <section class="home-prayer-card">
         <img class="home-prayer-card-bg" src="./assets/images/banner-evening.svg" alt="" aria-hidden="true" />

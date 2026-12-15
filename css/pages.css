@@ -157,6 +157,86 @@
   flex-shrink: 0;
 }
 
+/* Serene Mid-Gap Dhikr Strip (Between Welcome & Prayer Cards) */
+.home-dua-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px auto;
+  padding: 4px 10px;
+  text-align: center;
+}
+
+.home-dua-wing {
+  flex: 1 1 16px;
+  min-width: 9px;
+  max-width: 76px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.home-dua-line {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1px;
+  background: linear-gradient(to left, transparent 0%, rgba(73, 59, 77, 0.14) 35%, rgba(182, 93, 122, 0.48) 100%);
+}
+
+.home-dua-wing--end .home-dua-line {
+  background: linear-gradient(to right, transparent 0%, rgba(73, 59, 77, 0.14) 35%, rgba(182, 93, 122, 0.48) 100%);
+}
+
+.home-dua-spark {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  color: var(--color-berry);
+  opacity: 0.65;
+}
+
+.home-dua-text {
+  margin: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-family: var(--font-serif);
+  font-size: clamp(1.03rem, 2.5vw, 1.15rem);
+  font-weight: 700;
+  line-height: 1.78;
+  color: var(--color-berry-dark);
+  text-wrap: balance;
+}
+
+[data-theme="dark"] .home-dua-line {
+  background: linear-gradient(to left, transparent 0%, rgba(217, 184, 167, 0.16) 35%, rgba(223, 140, 167, 0.52) 100%);
+}
+
+[data-theme="dark"] .home-dua-wing--end .home-dua-line {
+  background: linear-gradient(to right, transparent 0%, rgba(217, 184, 167, 0.16) 35%, rgba(223, 140, 167, 0.52) 100%);
+}
+
+[data-theme="dark"] .home-dua-spark {
+  color: var(--color-berry-light);
+  opacity: 0.72;
+}
+
+[data-theme="dark"] .home-dua-text {
+  color: var(--color-berry-light);
+}
+
+@media (max-width: 400px) {
+  .home-dua-strip {
+    gap: 8px;
+    padding: 3px 4px;
+  }
+
+  .home-dua-wing {
+    gap: 4px;
+  }
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: 1fr;
