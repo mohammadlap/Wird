@@ -214,6 +214,7 @@
         s.settings.reminders.eveningTime = eveningTime;
         s.settings.reminders.sleepTime = sleepTime;
       });
+      WIRD.Native?.scheduleSync?.();
       if (!enabled) {
         WIRD.Notify.toast('تم حفظ الإعدادات وإيقاف التذكيرات', 'success');
       } else {

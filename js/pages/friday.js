@@ -94,7 +94,9 @@
         </div>
 
         <div class="card-soft" style="margin-top:12px;font-size:0.82rem;line-height:1.75;color:var(--text-secondary);">
-          <strong>ملاحظة تقنية حول إشعارات PWA:</strong> يعمل التنبيه وإشعار النظام تلقائياً عندما يكون التطبيق أو التبويب مفتوحاً يوم الجمعة عند حلول الوقت المحدد (دون تكرار لنفس اليوم). أما وصول إشعارات الجمعة والتطبيق مغلق تماماً على الهاتف فيخضع لقيود المتصفح ويتطلب خدمة دفع (Web Push Server) أو تطبيقاً أصلياً.
+          ${WIRD.Native?.isNative?.()
+            ? '<strong>تنبيهات نظام أندرويد:</strong> تُجدوَل تنبيهات يوم الجمعة أسبوعياً عبر منبّهات النظام لتصلك في الموعد المحدد حتى عند إغلاق التطبيق.'
+            : '<strong>ملاحظة تقنية حول إشعارات PWA:</strong> يعمل التنبيه وإشعار النظام تلقائياً عندما يكون التطبيق أو التبويب مفتوحاً يوم الجمعة عند حلول الوقت المحدد (دون تكرار لنفس اليوم). أما وصول إشعارات الجمعة والتطبيق مغلق تماماً على الهاتف فيخضع لقيود المتصفح ويتطلب خدمة دفع (Web Push Server) أو تطبيقاً أصلياً.'}
         </div>
       </section>
 
@@ -180,6 +182,7 @@
         await WIRD.Reminders.requestNotificationPermission();
       }
       WIRD.FeaturesStore.updateFridaySettings({ enabled, kahfTime, salawatTime });
+      WIRD.Native?.scheduleSync?.();
       WIRD.Notify.toast(enabled ? 'تم حفظ وتفعيل تذكير يوم الجمعة' : 'تم إيقاف تذكير يوم الجمعة', 'success');
       render();
     };

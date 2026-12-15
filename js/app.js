@@ -73,6 +73,7 @@
     WIRD.Store.updateState((s) => {
       s.theme = clean;
     });
+    WIRD.Native?.syncStatusBar?.(clean);
     syncThemeIcons(clean);
   }
 
@@ -194,6 +195,7 @@
   }
 
   function setupPWA() {
+    if (WIRD.Native?.isNative?.()) return;
     if ('serviceWorker' in navigator && /^https?:$/.test(global.location.protocol)) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       let refreshingForUpdate = false;
@@ -260,6 +262,7 @@
     });
     WIRD.Reminders.start();
     if (WIRD.AdhanPlayer?.startAlertLoop) WIRD.AdhanPlayer.startAlertLoop();
+    WIRD.Native?.init?.();
     setupPWA();
   }
 

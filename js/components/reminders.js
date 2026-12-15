@@ -34,6 +34,32 @@
   }
 
   function getNotificationDiagnostic() {
+    if (WIRD.Native?.isNative?.()) {
+      const perm = WIRD.Native.getPermissionStatus();
+      if (perm === 'granted') {
+        return {
+          status: 'granted',
+          pillClass: 'pill-success',
+          label: 'إشعارات التطبيق مفعّلة ✓',
+          hint: 'تمت جدولة تنبيهات الصلوات الخمس والأذكار في نظام أندرويد لتصلك حتى عند إغلاق التطبيق.'
+        };
+      }
+      if (perm === 'denied') {
+        return {
+          status: 'denied',
+          pillClass: '',
+          label: 'إذن الإشعارات مرفوض من الهاتف',
+          hint: 'افتح إعدادات الهاتف ← التطبيقات ← وِرد ← الإشعارات وفعّل السماح بالإشعارات لتصلك تنبيهات الصلاة والأذكار.'
+        };
+      }
+      return {
+        status: 'default',
+        pillClass: 'pill-berry',
+        label: 'بانتظار السماح بالإشعارات',
+        hint: 'اضغط زر تفعيل الإشعارات ثم اختر «سماح / Allow» لتفعيل تنبيهات الصلاة والأذكار في الخلفية.'
+      };
+    }
+
     if (!global.isSecureContext) {
       return {
         status: 'insecure',
@@ -85,6 +111,9 @@
   }
 
   async function requestNotificationPermission() {
+    if (WIRD.Native?.isNative?.()) {
+      return WIRD.Native.requestPermissions({ promptExactAlarm: true });
+    }
     if (!global.isSecureContext || !('Notification' in global)) {
       return 'unsupported';
     }

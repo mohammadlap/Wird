@@ -43,6 +43,9 @@
   }
 
   async function showSystemNotification({ title, body = '', tag, url = './index.html' } = {}) {
+    if (WIRD.Native?.isNative?.()) {
+      return WIRD.Native.showImmediateNotification({ title, body, url });
+    }
     if (!('Notification' in global) || Notification.permission !== 'granted') return false;
     const options = {
       body,

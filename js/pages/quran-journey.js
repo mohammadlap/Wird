@@ -479,6 +479,7 @@
         s.reminders.enabled = enabled;
         s.reminders.time = time;
       });
+      WIRD.Native?.scheduleSync?.();
       if (!enabled) {
         WIRD.Notify.toast('تم إيقاف تذكير القرآن', 'success');
       } else {

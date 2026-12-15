@@ -341,12 +341,15 @@
           <strong>توضيح تقني مهم حول الإشعارات والأذان في الخلفية:</strong>
           <ul style="margin:4px 0 0;padding-right:18px;color:var(--text-secondary);">
             <li>تُحسب المواقيت محلياً وفق المعادلات الفلكية لإحداثيات المدينة المختارة والمنطقة الزمنية (<code>${WIRD.Arabic.escapeHtml(country.timezone)}</code>) دون أي اتصال بالإنترنت.</li>
-            <li>أثناء فتح التطبيق أو إبقاء نافذة PWA نشطة، تُرسل تنبيهات الدخول والتنبيه المسبق وتُشغّل التلاوة/الأذان تلقائياً.</li>
-            <li>عند إغلاق التطبيق نهائياً، لا تسمح متصفحات الويب (Android/iOS/Desktop) لملفات JavaScript بتشغيل الأذان الصوتي الكامل تلقائياً في الخلفية لأسباب تتعلق بسياسات النظام، بينما يظل <code>Service Worker</code> جاهزاً لاستقبال إشعارات <strong>Web Push</strong> عند ربط خادم إشعارات مخصص مستقبلاً أو عبر تطبيق Android أصلي.</li>
+            ${WIRD.Native?.isNative?.()
+              ? `<li>يعمل التطبيق بصفته تطبيق أندرويد رسمياً؛ وتُجدوَل تنبيهات الصلوات الخمس والتنبيه المسبق عبر منبّهات النظام لتصلك حتى عند إغلاق التطبيق أو قفل الشاشة.</li>
+                 <li>عند دخول الوقت وأنت داخل التطبيق يعمل الأذان الصوتي الكامل، وعند إغلاق التطبيق تصل الإشعارات عبر نظام التنبيهات في أندرويد.</li>`
+              : `<li>أثناء فتح التطبيق أو إبقاء نافذة PWA نشطة، تُرسل تنبيهات الدخول والتنبيه المسبق وتُشغّل التلاوة/الأذان تلقائياً.</li>
+                 <li>عند إغلاق التطبيق نهائياً، لا تسمح متصفحات الويب (Android/iOS/Desktop) لملفات JavaScript بتشغيل الأذان الصوتي الكامل تلقائياً في الخلفية لأسباب تتعلق بسياسات النظام، بينما يظل <code>Service Worker</code> جاهزاً لاستقبال إشعارات <strong>Web Push</strong> عند ربط خادم إشعارات مخصص مستقبلاً أو عبر تطبيق Android أصلي.</li>`}
           </ul>
           <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="p-req-os-notif">تفعيل إذن إشعارات المتصفح والنظام</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="p-req-os-notif">${WIRD.Native?.isNative?.() ? 'تفعيل أذونات إشعارات الهاتف' : 'تفعيل إذن إشعارات المتصفح والنظام'}</button>
           </div>
           <div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted);">${WIRD.Arabic.escapeHtml(notifDiag.hint)}</div>
         </div>

@@ -124,6 +124,9 @@
     if (WIRD.AdhanPlayer?.syncWithServiceWorker) {
       WIRD.AdhanPlayer.syncWithServiceWorker();
     }
+    if (WIRD.Native?.scheduleSync) {
+      WIRD.Native.scheduleSync();
+    }
     return s;
   }
 

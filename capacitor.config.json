@@ -1,0 +1,25 @@
+{
+  "appId": "com.mohammadlap.wird",
+  "appName": "وِرد | WIRD",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_wird",
+      "iconColor": "#B65D7A"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "backgroundColor": "#F7F0EA",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#B65D7A"
+    }
+  }
+}
