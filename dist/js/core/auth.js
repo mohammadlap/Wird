@@ -25,6 +25,7 @@
     session: null,
     offlineMode: false,
     pendingEmail: '',
+    infoMessage: '',
     error: '',
     disabledReason: '',
     lastVerifiedAt: 0
@@ -47,6 +48,7 @@
       session: state.session,
       offlineMode: state.offlineMode,
       pendingEmail: state.pendingEmail,
+      infoMessage: state.infoMessage,
       error: state.error,
       disabledReason: state.disabledReason,
       lastVerifiedAt: state.lastVerifiedAt
@@ -115,8 +117,28 @@
     return `${loc.origin}${loc.pathname}`;
   }
 
-  function getRedirectUrl() {
-    return isNative() ? WIRD.SUPABASE_CONFIG.nativeRedirectUrl : getWebRedirectUrl();
+  function getRedirectUrl(flow = '') {
+    const base = isNative() ? WIRD.SUPABASE_CONFIG.nativeRedirectUrl : getWebRedirectUrl();
+    if (!flow || !base) return base;
+    try {
+      const u = new URL(base);
+      u.searchParams.set('flow', flow);
+      return u.toString();
+    } catch (_) {
+      const sep = base.includes('?') ? '&' : '?';
+      return `${base}${sep}flow=${encodeURIComponent(flow)}`;
+    }
+  }
+
+  function isPkceVerifierMissing(err) {
+    const code = String(err?.code || '').toLowerCase();
+    const name = String(err?.name || '');
+    const msg = String(err?.message || err?.error_description || '').toLowerCase();
+    return (
+      name === 'AuthPKCECodeVerifierMissingError' ||
+      code.includes('pkce_code_verifier_not_found') ||
+      msg.includes('code verifier')
+    );
   }
 
   function isNetworkError(err) {
@@ -160,6 +182,9 @@
     }
     if (isBannedOrDisabledError(err)) {
       return 'تم تعطيل هذا الحساب من قِبل الإدارة.';
+    }
+    if (isPkceVerifierMissing(err)) {
+      return 'تم فتح رابط التحقق في متصفح أو جلسة مختلفة عن التي بدأ منها الطلب. إذا كنت قد أكدت بريدك فيمكنك تسجيل الدخول الآن بالبريد وكلمة المرور.';
     }
     if (code.includes('invalid_credentials') || msg.includes('invalid login credentials')) {
       return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
@@ -410,21 +435,54 @@
     const errDesc = searchParams.get('error_description') || hashParams?.get('error_description') || '';
     const errCode = searchParams.get('error') || hashParams?.get('error') || '';
     const authCode = searchParams.get('code') || '';
+    const tokenHash = searchParams.get('token_hash') || '';
     const flowType = searchParams.get('type') || hashParams?.get('type') || '';
+    const flowHint = searchParams.get('flow') || flowType || '';
 
     // Close Capacitor in-app Chrome Custom Tab if returning from Google OAuth
-    if (isNative() && (authCode || errDesc || errCode || isAuthHash)) {
+    if (isNative() && (authCode || tokenHash || errDesc || errCode || isAuthHash)) {
       try {
         await global.Capacitor?.Plugins?.Browser?.close?.();
       } catch (_) {}
     }
 
     if (errDesc || errCode) {
+      state.infoMessage = '';
       state.error = mapAuthError({ code: errCode, message: decodeURIComponent(errDesc || errCode) });
       state.status = 'unauthenticated';
       cleanAuthParamsFromWebUrl();
       emit();
       return false;
+    }
+
+    if (tokenHash && flowType) {
+      try {
+        const { error: otpErr } = await client.auth.verifyOtp({ token_hash: tokenHash, type: flowType });
+        cleanAuthParamsFromWebUrl();
+        if (otpErr) {
+          state.infoMessage = '';
+          state.error = mapAuthError(otpErr);
+          state.status = 'unauthenticated';
+          emit();
+          return false;
+        }
+        if (flowType === 'recovery') {
+          state.error = '';
+          state.infoMessage = '';
+          state.status = 'recovery';
+          emit();
+          return true;
+        }
+        await verifySessionNow({ quiet: false });
+        return true;
+      } catch (err) {
+        cleanAuthParamsFromWebUrl();
+        state.infoMessage = '';
+        state.error = mapAuthError(err);
+        state.status = 'unauthenticated';
+        emit();
+        return false;
+      }
     }
 
     if (authCode) {
@@ -433,23 +491,52 @@
         if (!sessData?.session) {
           const { error: exErr } = await client.auth.exchangeCodeForSession(authCode);
           if (exErr) {
+            cleanAuthParamsFromWebUrl();
+            if (isPkceVerifierMissing(exErr)) {
+              if (flowHint === 'recovery') {
+                state.infoMessage = '';
+                state.error = 'لأسباب أمنية يجب فتح رابط استعادة كلمة المرور في نفس المتصفح الذي طلبته منه. يرجى طلب رابط جديد وفتحه في نفس المتصفح.';
+              } else {
+                // Server already confirmed the email before redirecting here with ?code=
+                state.error = '';
+                state.infoMessage = 'تم تأكيد بريدك الإلكتروني بنجاح! يمكنك الآن تسجيل الدخول ببريدك وكلمة المرور.';
+              }
+              state.status = 'unauthenticated';
+              emit();
+              return false;
+            }
+            state.infoMessage = '';
             state.error = mapAuthError(exErr);
             state.status = 'unauthenticated';
-            cleanAuthParamsFromWebUrl();
             emit();
             return false;
           }
         }
       } catch (err) {
+        cleanAuthParamsFromWebUrl();
+        if (isPkceVerifierMissing(err)) {
+          if (flowHint === 'recovery') {
+            state.infoMessage = '';
+            state.error = 'لأسباب أمنية يجب فتح رابط استعادة كلمة المرور في نفس المتصفح الذي طلبته منه. يرجى طلب رابط جديد وفتحه في نفس المتصفح.';
+          } else {
+            state.error = '';
+            state.infoMessage = 'تم تأكيد بريدك الإلكتروني بنجاح! يمكنك الآن تسجيل الدخول ببريدك وكلمة المرور.';
+          }
+          state.status = 'unauthenticated';
+          emit();
+          return false;
+        }
+        state.infoMessage = '';
         state.error = mapAuthError(err);
         state.status = 'unauthenticated';
-        cleanAuthParamsFromWebUrl();
         emit();
         return false;
       }
 
       cleanAuthParamsFromWebUrl();
-      if (flowType === 'recovery') {
+      if (flowHint === 'recovery' || flowType === 'recovery') {
+        state.error = '';
+        state.infoMessage = '';
         state.status = 'recovery';
         emit();
         return true;
@@ -459,6 +546,8 @@
     }
 
     if (flowType === 'recovery') {
+      state.error = '';
+      state.infoMessage = '';
       state.status = 'recovery';
       cleanAuthParamsFromWebUrl();
       emit();
@@ -472,7 +561,7 @@
     if (isNative() || !global.history?.replaceState || !global.location) return;
     try {
       const u = new URL(global.location.href);
-      ['code', 'error', 'error_code', 'error_description', 'type'].forEach((k) => u.searchParams.delete(k));
+      ['code', 'error', 'error_code', 'error_description', 'type', 'flow', 'token_hash'].forEach((k) => u.searchParams.delete(k));
       if (u.hash && /(access_token=|refresh_token=|error_description=|type=recovery|type=signup)/.test(u.hash)) {
         u.hash = '#home';
       }
@@ -613,7 +702,7 @@
       password: rawPassword,
       options: {
         data: { full_name: cleanName },
-        emailRedirectTo: getRedirectUrl()
+        emailRedirectTo: getRedirectUrl('signup')
       }
     });
 
@@ -654,6 +743,7 @@
     if (!cleanEmail || !rawPassword) {
       return { ok: false, error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' };
     }
+    state.infoMessage = '';
 
     const { data, error } = await client.auth.signInWithPassword({
       email: cleanEmail,
@@ -697,7 +787,7 @@
     const { error } = await client.auth.resend({
       type: 'signup',
       email: targetEmail,
-      options: { emailRedirectTo: getRedirectUrl() }
+      options: { emailRedirectTo: getRedirectUrl('signup') }
     });
 
     if (error) return { ok: false, error: mapAuthError(error) };
@@ -750,7 +840,7 @@
     }
 
     const { error } = await client.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: getRedirectUrl()
+      redirectTo: getRedirectUrl('recovery')
     });
     if (error) return { ok: false, error: mapAuthError(error) };
     return {
@@ -807,6 +897,7 @@
     state.session = null;
     state.offlineMode = false;
     state.pendingEmail = '';
+    state.infoMessage = '';
     state.disabledReason = '';
     state.error = '';
     state.status = 'unauthenticated';
@@ -826,6 +917,7 @@
 
   function clearPendingStatus() {
     state.error = '';
+    state.infoMessage = '';
     state.disabledReason = '';
     if (state.status !== 'authenticated') {
       state.status = 'unauthenticated';

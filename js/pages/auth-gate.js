@@ -211,8 +211,14 @@
     }
 
     const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-    const effectiveAlert = noticeMsg || authState.error || '';
-    const effectiveKind = noticeMsg ? noticeKind : authState.error ? 'error' : 'info';
+    const effectiveAlert = noticeMsg || authState.error || authState.infoMessage || '';
+    const effectiveKind = noticeMsg
+      ? noticeKind
+      : authState.error
+        ? 'error'
+        : authState.infoMessage
+          ? 'success'
+          : 'info';
 
     let innerHtml = '';
     if (authState.status === 'awaiting_confirmation') {
