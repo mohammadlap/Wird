@@ -4,13 +4,13 @@
 
 .home-prayer-card {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  padding: 20px;
+  padding: 15px 16px;
   color: #FFFDFB;
   background: var(--bg-plum-grad);
-  box-shadow: var(--shadow-md);
-  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 12px;
 }
 
 .home-prayer-card-bg {
@@ -26,7 +26,7 @@
 .home-prayer-card-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(125deg, rgba(48, 34, 52, 0.88) 0%, rgba(124, 65, 92, 0.65) 100%);
+  background: linear-gradient(125deg, rgba(48, 34, 52, 0.90) 0%, rgba(124, 65, 92, 0.68) 100%);
   z-index: 1;
 }
 
@@ -35,18 +35,71 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .prayer-countdown-pill {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 16px;
+  padding: 6px 14px;
   border-radius: var(--radius-md);
   background: rgba(247, 240, 234, 0.16);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(247, 240, 234, 0.25);
+}
+
+.home-prayer-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.home-prayer-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 253, 251, 0.10);
+  border: 1px solid rgba(255, 253, 251, 0.14);
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.home-prayer-chip.is-next {
+  background: rgba(255, 253, 251, 0.24);
+  border-color: rgba(247, 240, 234, 0.52);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.home-prayer-chip-name {
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.home-prayer-chip-time {
+  font-weight: 600;
+  font-size: 0.7rem;
+  opacity: 0.96;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .home-prayer-strip {
+    gap: 4px;
+  }
+
+  .home-prayer-chip {
+    padding: 5px 2px;
+    font-size: 0.66rem;
+  }
+
+  .home-prayer-chip-time {
+    font-size: 0.64rem;
+  }
 }
 
 .home-prayer-bottom {
@@ -54,10 +107,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
+  gap: 8px;
+  padding-top: 8px;
   border-top: 1px solid rgba(255, 253, 251, 0.18);
-  font-size: 0.86rem;
+  font-size: 0.82rem;
 }
 
 /* 6-Tile Quick Access Grid on Home (3x2 on mobile/desktop) */

@@ -482,6 +482,138 @@
   margin-top: 18px;
 }
 
+/* Daily Entry Dua Reminder Modal (Centered on Mobile & Desktop) */
+.daily-dua-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(34, 24, 38, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.daily-dua-backdrop.open {
+  display: flex;
+  animation: fadeIn 220ms ease;
+}
+
+[data-theme="dark"] .daily-dua-backdrop {
+  background: rgba(12, 8, 15, 0.70);
+}
+
+.daily-dua-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-xl);
+  padding: 20px 20px 22px;
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  overflow: hidden;
+  animation: modalSlideUp 260ms var(--ease-smooth);
+}
+
+.daily-dua-dialog::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--color-dusty), var(--color-berry), var(--color-plum));
+}
+
+.daily-dua-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.daily-dua-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft-grad);
+  border: 1px solid var(--border-accent);
+  color: var(--color-berry-dark);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .daily-dua-badge {
+  color: var(--color-dusty-light);
+}
+
+.daily-dua-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-berry);
+  flex-shrink: 0;
+}
+
+.daily-dua-close-x {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.daily-dua-verse-box {
+  background: linear-gradient(145deg, rgba(182, 93, 122, 0.08), rgba(217, 184, 167, 0.22));
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-lg);
+  padding: 18px 14px 14px;
+  margin-bottom: 14px;
+}
+
+[data-theme="dark"] .daily-dua-verse-box {
+  background: linear-gradient(145deg, rgba(205, 115, 144, 0.14), rgba(73, 59, 77, 0.38));
+}
+
+.daily-dua-text {
+  margin: 0 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.32rem, 3.6vw, 1.62rem);
+  font-weight: 700;
+  line-height: 2;
+  color: var(--text-primary);
+}
+
+.daily-dua-source {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-berry-dark);
+}
+
+[data-theme="dark"] .daily-dua-source {
+  color: var(--color-dusty-light);
+}
+
+.daily-dua-note {
+  margin: 0 0 16px;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.daily-dua-cta {
+  width: 100%;
+  padding: 11px 18px;
+  border-radius: var(--radius-md);
+  font-size: 0.96rem;
+}
+
 /* Toast Notifications */
 .toast-container {
   position: fixed;

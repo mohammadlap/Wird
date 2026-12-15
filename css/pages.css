@@ -71,19 +71,19 @@
    ========================================================================== */
 .home-welcome-card {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--bg-header-grad);
   color: #FFFDFB;
-  padding: 22px;
-  margin-bottom: 18px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
   overflow: hidden;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .home-welcome-bg {
   position: absolute;
   inset: 0;
-  opacity: 0.25;
+  opacity: 0.20;
   pointer-events: none;
 }
 
@@ -94,43 +94,47 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
 }
 
 .home-brand-pill {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .home-logo-box {
-  width: 52px;
-  height: 52px;
-  border-radius: 18px;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
   background: rgba(255, 253, 251, 0.16);
   backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
-  padding: 8px;
+  padding: 6px;
+  flex-shrink: 0;
 }
 
 .home-greeting {
   margin: 0;
-  font-size: 1.28rem;
+  font-size: 1.12rem;
   font-weight: 800;
+  line-height: 1.25;
 }
 
 .home-tagline {
   margin: 2px 0 0;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   opacity: 0.9;
+  line-height: 1.45;
 }
 
 .home-dates {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 6px;
+  margin-top: 10px;
   position: relative;
   z-index: 1;
 }
@@ -138,33 +142,206 @@
 .date-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: rgba(255, 253, 251, 0.16);
   backdrop-filter: blur(8px);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
 }
 
 .date-chip svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
 .home-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 12px;
+}
+
+.home-grid-two {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
 @media (min-width: 720px) {
   .home-grid-two {
-    display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: 16px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
   }
+}
+
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.home-quick-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .home-quick-grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.home-summary-card {
+  padding: 14px 16px;
+}
+
+.home-wird-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 680px) {
+  .home-wird-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+}
+
+.home-wird-tile {
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.home-wird-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.home-wird-tile-val {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-wird-tile .progress-track {
+  height: 6px;
+}
+
+.home-wird-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 2px;
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.home-wird-action-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-berry-dark);
+  background: rgba(182, 93, 122, 0.12);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.home-wird-action-link:hover {
+  background: var(--color-berry);
+  color: #FFFDFB;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .home-wird-action-link {
+  color: var(--color-dusty-light);
+  background: rgba(205, 115, 144, 0.16);
+}
+
+[data-theme="dark"] .home-wird-action-link:hover {
+  background: var(--color-berry);
+  color: #FFFDFB;
+}
+
+.home-daily-compact {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.home-daily-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-daily-meta-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.home-hadith-title {
+  margin: 0 0 4px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.home-hadith-excerpt {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.75;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.home-daily-source-line {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.home-daily-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .quick-tasbih-card {
@@ -197,12 +374,12 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 14px 10px;
+  padding: 12px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
+  gap: 6px;
   box-shadow: var(--shadow-xs);
   transition: all var(--transition-fast);
 }
@@ -214,9 +391,9 @@
 }
 
 .shortcut-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   background: var(--bg-soft-grad);
@@ -224,19 +401,19 @@
 }
 
 .shortcut-icon svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
 
 .shortcut-title {
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .shortcut-sub {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
 }
 

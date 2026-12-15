@@ -384,11 +384,12 @@
   function renderLibrary() {
     const root = document.getElementById('page-library');
     if (!root) return;
+    const faithMessages = WIRD.FAITH_MESSAGES || [];
     root.innerHTML = `
       <section class="section-header">
         <div>
           <h1 class="section-title">${WIRD.UI.icon('book')} <span>المكتبة الإسلامية الميسرة</span></h1>
-          <p class="section-subtitle">خلاصات فقهية وتربوية موثقة من القرآن الكريم والصحيحين</p>
+          <p class="section-subtitle">خلاصات فقهية وتربوية ورسائل إيمانية موثقة من القرآن الكريم والصحيحين</p>
         </div>
       </section>
       <div class="adhkar-list">
@@ -402,7 +403,35 @@
           </article>
         `).join('')}
       </div>
+
+      ${faithMessages.length ? `
+        <section class="section-header" style="margin-top:20px;">
+          <div>
+            <h2 class="section-title">${WIRD.UI.icon('spark')} <span>رسائل إيمانية موثقة</span></h2>
+            <p class="section-subtitle">إضاءات قرآنية ونبوية تبعث السكينة والثبات</p>
+          </div>
+        </section>
+        <div class="adhkar-list">
+          ${faithMessages.map((msg, idx) => `
+            <article class="card card-soft">
+              <p style="margin:0 0 6px;font-size:1.04rem;font-weight:700;line-height:1.85;color:var(--text-primary);">${WIRD.Arabic.escapeHtml(msg.text)}</p>
+              <p style="margin:0 0 10px;font-size:0.88rem;color:var(--text-secondary);line-height:1.7;">${WIRD.Arabic.escapeHtml(msg.note)}</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:0.78rem;color:var(--color-berry);font-weight:700;">المصدر: ${WIRD.Arabic.escapeHtml(msg.source)}</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-copy-faith="${idx}">${WIRD.UI.icon('copy')} <span>نسخ</span></button>
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : ''}
     `;
+
+    root.querySelectorAll('[data-copy-faith]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const msg = faithMessages[Number(btn.getAttribute('data-copy-faith'))];
+        if (msg) WIRD.UI.copyText(`${msg.text}\n${msg.note}\n(${msg.source})`);
+      });
+    });
   }
 
   /* ==================== 7. التقويم الهجري (Hijri Calendar) ==================== */

@@ -7,7 +7,61 @@
 
   const WIRD = (global.WIRD = global.WIRD || {});
 
+  const DAILY_DUA_STORAGE_KEY = 'wird_daily_dua_reminder_date';
   let deferredInstallPrompt = null;
+  let dailyDuaDismissedDateMemory = '';
+  let dailyDuaEventsBound = false;
+
+  function getSavedDailyDuaDate() {
+    try {
+      const val = global.localStorage.getItem(DAILY_DUA_STORAGE_KEY);
+      if (val) return val;
+    } catch (_) {
+      // Ignore storage access restrictions
+    }
+    return dailyDuaDismissedDateMemory;
+  }
+
+  function saveDailyDuaDate(dateKey) {
+    dailyDuaDismissedDateMemory = dateKey;
+    try {
+      global.localStorage.setItem(DAILY_DUA_STORAGE_KEY, dateKey);
+    } catch (_) {
+      // Safe fallback in memory
+    }
+  }
+
+  function closeDailyDuaReminder() {
+    const backdrop = document.getElementById('daily-dua-backdrop');
+    if (!backdrop || !backdrop.classList.contains('open')) return;
+    const todayKey = WIRD.Dates.getLocalDateKey(new Date());
+    saveDailyDuaDate(todayKey);
+    backdrop.classList.remove('open');
+    backdrop.setAttribute('aria-hidden', 'true');
+  }
+
+  function openDailyDuaReminderIfNeeded() {
+    const backdrop = document.getElementById('daily-dua-backdrop');
+    if (!backdrop) return;
+
+    if (!dailyDuaEventsBound) {
+      dailyDuaEventsBound = true;
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeDailyDuaReminder();
+      });
+      document.getElementById('daily-dua-close-x')?.addEventListener('click', closeDailyDuaReminder);
+      document.getElementById('daily-dua-start-btn')?.addEventListener('click', closeDailyDuaReminder);
+    }
+
+    const todayKey = WIRD.Dates.getLocalDateKey(new Date());
+    if (getSavedDailyDuaDate() === todayKey) return;
+
+    const globalModal = document.getElementById('modal-backdrop');
+    if (globalModal?.classList.contains('open')) return;
+
+    backdrop.classList.add('open');
+    backdrop.setAttribute('aria-hidden', 'false');
+  }
 
   function applyTheme(theme) {
     const clean = theme === 'dark' ? 'dark' : 'light';
@@ -128,7 +182,14 @@
     });
     document.getElementById('modal-close-x')?.addEventListener('click', WIRD.UI.closeModal);
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') WIRD.UI.closeModal();
+      if (e.key === 'Escape') {
+        const dailyBackdrop = document.getElementById('daily-dua-backdrop');
+        if (dailyBackdrop?.classList.contains('open')) {
+          closeDailyDuaReminder();
+          return;
+        }
+        WIRD.UI.closeModal();
+      }
     });
   }
 
@@ -175,6 +236,12 @@
     applyTheme(state.theme || 'light');
     bindNavigation();
     WIRD.Router.init();
+    openDailyDuaReminderIfNeeded();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        openDailyDuaReminderIfNeeded();
+      }
+    });
     WIRD.Reminders.start();
     if (WIRD.AdhanPlayer?.startAlertLoop) WIRD.AdhanPlayer.startAlertLoop();
     setupPWA();
@@ -183,7 +250,9 @@
   WIRD.App = {
     init,
     applyTheme,
-    openMoreMenuModal
+    openMoreMenuModal,
+    openDailyDuaReminderIfNeeded,
+    closeDailyDuaReminder
   };
 
   if (document.readyState === 'loading') {

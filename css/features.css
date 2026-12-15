@@ -15,9 +15,13 @@
   background: linear-gradient(135deg, rgba(182, 93, 122, 0.08), rgba(217, 184, 167, 0.16));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 16px 18px;
-  margin-bottom: 12px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
   text-align: center;
+}
+
+.home-daily-compact .ayah-daily-verse-frame {
+  margin-bottom: 0;
 }
 
 [data-theme="dark"] .ayah-daily-verse-frame {
@@ -25,9 +29,9 @@
 }
 
 .ayah-daily-text {
-  font-family: var(--font-quran);
-  font-size: clamp(1.28rem, 2.8vw, 1.62rem);
-  line-height: 2.1;
+  font-family: var(--font-serif);
+  font-size: clamp(1.16rem, 2.5vw, 1.44rem);
+  line-height: 1.95;
   color: var(--text-primary);
   margin: 0;
   font-weight: 700;

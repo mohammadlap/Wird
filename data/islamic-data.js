@@ -52,6 +52,14 @@
 
   WIRD.DUAS_ITEMS = [
     {
+      id: 'd-rabbi-inni',
+      category: 'quranic',
+      title: 'الافتقار إلى الله وطلب الخير',
+      text: '﴿رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ﴾',
+      source: 'سورة القصص: 24 — دعاء نبي الله موسى عليه السلام',
+      grade: 'قرآن كريم'
+    },
+    {
       id: 'd-rabbana-atina',
       category: 'quranic',
       title: 'جوامع خيري الدنيا والآخرة',
