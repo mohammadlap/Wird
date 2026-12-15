@@ -237,32 +237,15 @@
   }
 
   async function fireSystemNotification({ title, body, tag }) {
-    if (!('Notification' in global) || Notification.permission !== 'granted') return;
-    try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready;
-        if (reg && reg.showNotification) {
-          await reg.showNotification(title, {
-            body,
-            icon: './assets/icons/icon-192.png',
-            badge: './assets/icons/icon-96.png',
-            tag,
-            renotify: false,
-            dir: 'rtl',
-            lang: 'ar',
-            data: { url: './index.html#prayer' }
-          });
-          return;
-        }
-      }
-      new Notification(title, {
+    if (WIRD.Notify?.showSystemNotification) {
+      return WIRD.Notify.showSystemNotification({
+        title,
         body,
-        icon: './assets/icons/icon-192.png',
         tag,
-        dir: 'rtl',
-        lang: 'ar'
+        url: './index.html#prayer'
       });
-    } catch (_) {}
+    }
+    return false;
   }
 
   function checkDuePrayerAlerts(now = new Date()) {

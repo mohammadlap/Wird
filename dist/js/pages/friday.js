@@ -25,14 +25,7 @@
     const doneCount = deeds.filter((d) => doneList.includes(d.id)).length;
     const pct = deeds.length ? Math.round((doneCount / deeds.length) * 100) : 0;
 
-    const notifPermission = 'Notification' in global ? Notification.permission : 'unsupported';
-    const permLabel = notifPermission === 'granted'
-      ? 'إشعارات المتصفح مفعّلة ✓'
-      : notifPermission === 'denied'
-        ? 'الإشعارات محظورة من المتصفح'
-        : notifPermission === 'default'
-          ? 'يلزم السماح بالإشعارات'
-          : 'المتصفح يعمل بالتنبيه الداخلي';
+    const notifDiag = WIRD.Reminders.getNotificationDiagnostic();
 
     root.innerHTML = `
       <section class="section-header">
@@ -85,14 +78,15 @@
         </div>
 
         <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <span class="pill ${notifPermission === 'granted' ? 'pill-success' : ''}">${WIRD.Arabic.escapeHtml(permLabel)}</span>
+          <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${notifPermission !== 'granted' && notifPermission !== 'unsupported'
+            ${notifDiag.status !== 'granted'
               ? `<button type="button" class="btn btn-secondary btn-sm" id="friday-req-notif-btn">تفعيل إشعارات المتصفح</button>`
               : ''}
             <button type="button" class="btn btn-primary btn-sm" id="friday-save-btn">حفظ مواعيد الجمعة</button>
           </div>
         </div>
+        <div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted);">${WIRD.Arabic.escapeHtml(notifDiag.hint)}</div>
 
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border-subtle);">
           <button type="button" class="btn btn-secondary btn-sm" id="friday-preview-kahf">معاينة تذكير سورة الكهف</button>
@@ -173,7 +167,8 @@
     });
 
     root.querySelector('#friday-req-notif-btn')?.addEventListener('click', async () => {
-      await WIRD.Reminders.requestNotificationPermission();
+      const perm = await WIRD.Reminders.requestNotificationPermission();
+      WIRD.Reminders.notifyPermissionStatus(perm, '', 'تم منح إذن إشعارات المتصفح بنجاح');
       render();
     });
 

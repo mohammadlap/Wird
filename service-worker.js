@@ -5,7 +5,7 @@
    for every page and asset.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.3.3';
+const CACHE_VERSION = 'wird-cache-v1.3.4';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 
@@ -83,7 +83,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL_ASSETS.map((asset) =>
+            cache.add(new Request(asset, { cache: 'no-cache' }))
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -214,10 +220,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets: Network-first when online (prevents stale CSS/JS on updates),
+  // Same-origin static assets: revalidate with server when online (prevents stale HTTP cache),
   // instant Cache fallback when offline.
+  if (req.cache === 'only-if-cached' && req.mode !== 'same-origin') return;
+  let networkReq = req;
+  try {
+    networkReq = new Request(req, { cache: 'no-cache' });
+  } catch (_) {
+    networkReq = req;
+  }
+
   event.respondWith(
-    fetch(req)
+    fetch(networkReq)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

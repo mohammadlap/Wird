@@ -128,6 +128,7 @@
     const info = WIRD.PrayerCalc.getNextPrayerInfo(pState, now);
     const { country, city, todayCalc, nextPrayer, afterPrayer } = info;
     const notif = pState.notifications;
+    const notifDiag = WIRD.Reminders.getNotificationDiagnostic();
     const adhanCfg = pState.adhan;
     const audioPlayback = WIRD.AdhanPlayer.getState();
 
@@ -343,9 +344,11 @@
             <li>أثناء فتح التطبيق أو إبقاء نافذة PWA نشطة، تُرسل تنبيهات الدخول والتنبيه المسبق وتُشغّل التلاوة/الأذان تلقائياً.</li>
             <li>عند إغلاق التطبيق نهائياً، لا تسمح متصفحات الويب (Android/iOS/Desktop) لملفات JavaScript بتشغيل الأذان الصوتي الكامل تلقائياً في الخلفية لأسباب تتعلق بسياسات النظام، بينما يظل <code>Service Worker</code> جاهزاً لاستقبال إشعارات <strong>Web Push</strong> عند ربط خادم إشعارات مخصص مستقبلاً أو عبر تطبيق Android أصلي.</li>
           </ul>
-          <div style="margin-top:8px;">
+          <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
             <button type="button" class="btn btn-secondary btn-sm" id="p-req-os-notif">تفعيل إذن إشعارات المتصفح والنظام</button>
           </div>
+          <div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted);">${WIRD.Arabic.escapeHtml(notifDiag.hint)}</div>
         </div>
       </section>
 
@@ -448,17 +451,27 @@
     });
 
     root.querySelector('#prayer-test-notif-btn')?.addEventListener('click', async () => {
-      await WIRD.Reminders.requestNotificationPermission();
+      const perm = await WIRD.Reminders.requestNotificationPermission();
       WIRD.AdhanPlayer.testAlertPreview();
+      if (perm !== 'granted') {
+        WIRD.Reminders.notifyPermissionStatus(perm);
+      }
+      render();
     });
 
     root.querySelector('#p-master-notif')?.addEventListener('change', async (e) => {
       const enabled = e.target.checked;
-      if (enabled) await WIRD.Reminders.requestNotificationPermission();
+      let perm = 'granted';
+      if (enabled) perm = await WIRD.Reminders.requestNotificationPermission();
       WIRD.PrayerStore.updatePrayerState((s) => {
         s.notifications.masterEnabled = enabled;
       });
-      WIRD.Notify.toast(enabled ? 'تم تفعيل إشعارات الصلاة' : 'تم تعطيل جميع إشعارات الصلاة');
+      if (!enabled) {
+        WIRD.Notify.toast('تم تعطيل جميع إشعارات الصلاة');
+      } else {
+        WIRD.Reminders.notifyPermissionStatus(perm, 'تم تفعيل التنبيهات داخل التطبيق', 'تم تفعيل إشعارات الصلاة والنظام بنجاح');
+      }
+      render();
     });
 
     root.querySelector('#p-vib-notif')?.addEventListener('change', (e) => {
@@ -500,10 +513,8 @@
 
     root.querySelector('#p-req-os-notif')?.addEventListener('click', async () => {
       const perm = await WIRD.Reminders.requestNotificationPermission();
-      WIRD.Notify.toast(
-        perm === 'granted' ? 'تم منح إذن إشعارات المتصفح بنجاح' : 'الإذن غير مفعّل في المتصفح (ستعمل التنبيهات داخل التطبيق)',
-        perm === 'granted' ? 'success' : 'default'
-      );
+      WIRD.Reminders.notifyPermissionStatus(perm, '', 'تم منح إذن إشعارات المتصفح بنجاح');
+      render();
     });
 
     if (!audioUnsub) {

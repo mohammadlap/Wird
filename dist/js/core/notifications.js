@@ -42,6 +42,46 @@
     }
   }
 
+  async function showSystemNotification({ title, body = '', tag, url = './index.html' } = {}) {
+    if (!('Notification' in global) || Notification.permission !== 'granted') return false;
+    const options = {
+      body,
+      icon: './assets/icons/icon-192.png',
+      badge: './assets/icons/icon-96.png',
+      dir: 'rtl',
+      lang: 'ar',
+      data: { url }
+    };
+    if (tag) options.tag = tag;
+
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const readyReg = reg?.active
+          ? reg
+          : reg
+            ? await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise((resolve) => setTimeout(() => resolve(null), 1500))
+              ])
+            : null;
+        if (readyReg && typeof readyReg.showNotification === 'function') {
+          await readyReg.showNotification(title, options);
+          return true;
+        }
+      }
+    } catch (_) {
+      // Fallback below when Service Worker registration is unavailable
+    }
+
+    try {
+      new Notification(title, options);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function checkDueReminders() {
     try {
       const state = WIRD.Store.getState();
@@ -67,14 +107,12 @@
             s.settings.reminders.lastFired[slot.key] = todayKey;
           });
           toast(`${slot.title}: ${slot.body}`, 'celebrate', 5000);
-          if ('Notification' in global && Notification.permission === 'granted') {
-            new Notification(slot.title, {
-              body: slot.body,
-              icon: './assets/icons/icon-192.png',
-              dir: 'rtl',
-              lang: 'ar'
-            });
-          }
+          showSystemNotification({
+            title: slot.title,
+            body: slot.body,
+            tag: `wird_adhkar_${slot.key}_${todayKey}`,
+            url: './index.html#adhkar'
+          });
         }
       }
     } catch (_) {
@@ -137,30 +175,12 @@
       toast(`${title}`, 'celebrate', 5000);
     }
 
-    if ('Notification' in global && Notification.permission === 'granted') {
-      try {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
-          navigator.serviceWorker.ready.then((reg) => {
-            reg?.showNotification?.(title, {
-              body: bodyText,
-              icon: './assets/icons/icon-192.png',
-              badge: './assets/icons/icon-96.png',
-              tag: `wird_friday_${slotKey}_${WIRD.Dates.getLocalDateKey()}`,
-              dir: 'rtl',
-              lang: 'ar',
-              data: { url: isKahf ? './index.html#quran?surah=18&ayah=1' : './index.html#friday' }
-            });
-          }).catch(() => {});
-        } else {
-          new Notification(title, {
-            body: bodyText,
-            icon: './assets/icons/icon-192.png',
-            dir: 'rtl',
-            lang: 'ar'
-          });
-        }
-      } catch (_) {}
-    }
+    showSystemNotification({
+      title,
+      body: bodyText,
+      tag: `wird_friday_${slotKey}_${WIRD.Dates.getLocalDateKey()}`,
+      url: isKahf ? './index.html#quran?surah=18&ayah=1' : './index.html#friday'
+    });
   }
 
   function checkDueFridayReminders(now = new Date()) {
@@ -200,6 +220,7 @@
   WIRD.Notify = {
     toast,
     vibrate,
+    showSystemNotification,
     checkDueReminders,
     checkDueFridayReminders,
     showFridayAlertCard

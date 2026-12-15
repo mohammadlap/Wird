@@ -428,14 +428,12 @@
         });
         const msg = 'حان موعد وردك اليومي من القرآن الكريم';
         WIRD.Notify.toast(msg, 'celebrate', 5000);
-        if ('Notification' in global && Notification.permission === 'granted') {
-          new Notification('وِرد | تذكير القرآن الكريم', {
-            body: msg,
-            icon: './assets/icons/icon-192.png',
-            dir: 'rtl',
-            lang: 'ar'
-          });
-        }
+        WIRD.Notify.showSystemNotification?.({
+          title: 'وِرد | تذكير القرآن الكريم',
+          body: msg,
+          tag: `wird_quran_${todayKey}`,
+          url: './index.html#quran-journey'
+        });
       }
     } catch (_) {}
   }

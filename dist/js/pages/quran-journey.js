@@ -470,15 +470,20 @@
     const saveQuranReminder = async () => {
       const enabled = !!document.getElementById('q-rem-toggle')?.checked;
       const time = document.getElementById('q-rem-time')?.value || '20:00';
+      let perm = 'granted';
       if (enabled) {
-        await WIRD.Reminders.requestNotificationPermission();
+        perm = await WIRD.Reminders.requestNotificationPermission();
       }
       WIRD.QuranStore.updateState((s) => {
         s.reminders = s.reminders || {};
         s.reminders.enabled = enabled;
         s.reminders.time = time;
       });
-      WIRD.Notify.toast(enabled ? 'تم تفعيل تذكير القرآن اليومي' : 'تم إيقاف تذكير القرآن', 'success');
+      if (!enabled) {
+        WIRD.Notify.toast('تم إيقاف تذكير القرآن', 'success');
+      } else {
+        WIRD.Reminders.notifyPermissionStatus(perm, 'تم تفعيل تذكير القرآن داخل التطبيق', 'تم تفعيل تذكير القرآن اليومي وإشعارات المتصفح');
+      }
     };
 
     root.querySelector('#q-rem-toggle')?.addEventListener('change', saveQuranReminder);

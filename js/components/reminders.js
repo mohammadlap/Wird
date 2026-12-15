@@ -21,24 +21,107 @@
     }, 30000);
   }
 
-  async function requestNotificationPermission() {
+  function isIosDevice() {
+    const ua = global.navigator?.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Mac') && 'ontouchend' in document);
+  }
+
+  function isStandaloneMode() {
+    return Boolean(
+      global.matchMedia?.('(display-mode: standalone)')?.matches ||
+      global.navigator?.standalone === true
+    );
+  }
+
+  function getNotificationDiagnostic() {
+    if (!global.isSecureContext) {
+      return {
+        status: 'insecure',
+        pillClass: '',
+        label: 'يتطلب اتصالاً آمناً (HTTPS)',
+        hint: 'تعمل إشعارات النظام على رابط HTTPS أو عند تثبيت التطبيق.'
+      };
+    }
     if (!('Notification' in global)) {
-      WIRD.Notify.toast('المتصفح لا يدعم إشعارات النظام، سيعمل التنبيه داخل التطبيق');
+      if (isIosDevice() && !isStandaloneMode()) {
+        return {
+          status: 'unsupported-ios',
+          pillClass: '',
+          label: 'يلزم التثبيت على الشاشة الرئيسية (iOS)',
+          hint: 'على iPhone وiPad: اضغط زر المشاركة في Safari ثم «إضافة إلى الشاشة الرئيسية»، ثم افتح التطبيق من الأيقونة لتفعيل الإشعارات.'
+        };
+      }
+      return {
+        status: 'unsupported',
+        pillClass: '',
+        label: 'غير مدعوم في هذا المتصفح',
+        hint: 'المتصفحات المدمجة داخل التطبيقات (مثل تيليغرام وإنستغرام وواتساب) لا تدعم الإشعارات؛ افتح الرابط في Chrome أو ثبت التطبيق.'
+      };
+    }
+
+    const perm = Notification.permission;
+    if (perm === 'granted') {
+      return {
+        status: 'granted',
+        pillClass: 'pill-success',
+        label: 'إشعارات المتصفح مفعّلة ✓',
+        hint: 'تصل إشعارات النظام للصلاة والأذكار ما دام التطبيق أو نافذة PWA نشطة.'
+      };
+    }
+    if (perm === 'denied') {
+      return {
+        status: 'denied',
+        pillClass: '',
+        label: 'الإذن محظور في المتصفح',
+        hint: 'تم حظر الإشعارات في إعدادات المتصفح: اضغط أيقونة القفل/الإعدادات بجانب رابط الموقع ← الأذونات ← الإشعارات ← سماح، ثم أعد المحاولة.'
+      };
+    }
+    return {
+      status: 'default',
+      pillClass: 'pill-berry',
+      label: 'بانتظار السماح بالإشعارات',
+      hint: 'اضغط زر تفعيل الإشعارات ثم اختر «سماح / Allow» في نافذة المتصفح.'
+    };
+  }
+
+  async function requestNotificationPermission() {
+    if (!global.isSecureContext || !('Notification' in global)) {
       return 'unsupported';
     }
     if (Notification.permission === 'granted') {
       return 'granted';
     }
-    try {
-      const perm = await Notification.requestPermission();
-      return perm;
-    } catch (_) {
+    if (Notification.permission === 'denied') {
       return 'denied';
     }
+    try {
+      const perm = await new Promise((resolve) => {
+        const res = Notification.requestPermission((cbPerm) => resolve(cbPerm));
+        if (res && typeof res.then === 'function') {
+          res.then(resolve, () => resolve('denied'));
+        }
+      });
+      return perm || Notification.permission || 'default';
+    } catch (_) {
+      return Notification.permission || 'denied';
+    }
+  }
+
+  function notifyPermissionStatus(perm, inAppPrefix = '', grantedMessage = 'تم تفعيل إشعارات المتصفح والنظام بنجاح') {
+    const diag = getNotificationDiagnostic();
+    if (perm === 'granted') {
+      WIRD.Notify.toast(grantedMessage, 'success');
+      return true;
+    }
+    const msg = inAppPrefix ? `${inAppPrefix} — ${diag.hint}` : diag.hint;
+    WIRD.Notify.toast(msg, 'default', 5000);
+    return false;
   }
 
   WIRD.Reminders = {
     start,
-    requestNotificationPermission
+    requestNotificationPermission,
+    getNotificationDiagnostic,
+    notifyPermissionStatus
   };
 })(window);

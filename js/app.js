@@ -195,8 +195,24 @@
 
   function setupPWA() {
     if ('serviceWorker' in navigator && /^https?:$/.test(global.location.protocol)) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshingForUpdate = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !refreshingForUpdate) {
+          refreshingForUpdate = true;
+          global.location.reload();
+        }
+      });
+
       navigator.serviceWorker
-        .register('./service-worker.js')
+        .register('./service-worker.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              reg.update().catch(() => {});
+            }
+          });
+        })
         .catch((err) => console.warn('[WIRD SW] Registration failed:', err));
     }
 

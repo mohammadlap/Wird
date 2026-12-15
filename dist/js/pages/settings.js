@@ -18,6 +18,7 @@
     const supportsVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
     const pState = WIRD.PrayerStore ? WIRD.PrayerStore.getPrayerState() : null;
     const pCityObj = pState ? WIRD.CitiesData.findCity(pState.countryCode, pState.cityId) : null;
+    const notifDiag = WIRD.Reminders.getNotificationDiagnostic();
 
     root.innerHTML = `
       <section class="section-header">
@@ -115,10 +116,14 @@
               <input type="time" id="rem-sleep" class="input-field" value="${WIRD.Arabic.escapeHtml(rem.sleepTime || '22:30')}" />
             </div>
           </div>
-          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
-            <button type="button" class="btn btn-secondary btn-sm" id="test-reminder-btn">اختبار التنبيه</button>
-            <button type="button" class="btn btn-primary btn-sm" id="save-reminders-btn">حفظ مواعيد التذكير</button>
+          <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-secondary btn-sm" id="test-reminder-btn">اختبار التنبيه</button>
+              <button type="button" class="btn btn-primary btn-sm" id="save-reminders-btn">حفظ مواعيد التذكير</button>
+            </div>
           </div>
+          <div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted);">${WIRD.Arabic.escapeHtml(notifDiag.hint)}</div>
         </section>
 
         <!-- Weekly Friday Reminder Quick Link -->
@@ -199,8 +204,9 @@
       const eveningTime = document.getElementById('rem-evening')?.value || '17:30';
       const sleepTime = document.getElementById('rem-sleep')?.value || '22:30';
 
+      let perm = 'granted';
       if (enabled) {
-        await WIRD.Reminders.requestNotificationPermission();
+        perm = await WIRD.Reminders.requestNotificationPermission();
       }
       WIRD.Store.updateState((s) => {
         s.settings.reminders.enabled = enabled;
@@ -208,7 +214,12 @@
         s.settings.reminders.eveningTime = eveningTime;
         s.settings.reminders.sleepTime = sleepTime;
       });
-      WIRD.Notify.toast(enabled ? 'تم حفظ وتفعيل التذكيرات الاختيارية' : 'تم حفظ الإعدادات وإيقاف التذكيرات', 'success');
+      if (!enabled) {
+        WIRD.Notify.toast('تم حفظ الإعدادات وإيقاف التذكيرات', 'success');
+      } else {
+        WIRD.Reminders.notifyPermissionStatus(perm, 'تم حفظ التذكيرات داخل التطبيق', 'تم حفظ وتفعيل التذكيرات وإشعارات المتصفح');
+      }
+      render();
     };
 
     root.querySelector('#setting-reminders-enabled')?.addEventListener('change', saveReminders);
@@ -216,15 +227,18 @@
 
     root.querySelector('#test-reminder-btn')?.addEventListener('click', async () => {
       const perm = await WIRD.Reminders.requestNotificationPermission();
-      WIRD.Notify.toast('تذكير تجريبي: ألا بذكر الله تطمئن القلوب', 'celebrate', 3400);
-      if (perm === 'granted' && 'Notification' in global) {
-        new Notification('وِرد | تذكير الأذكار', {
+      if (perm === 'granted') {
+        WIRD.Notify.toast('تذكير تجريبي: ألا بذكر الله تطمئن القلوب', 'celebrate', 3400);
+        await WIRD.Notify.showSystemNotification({
+          title: 'وِرد | تذكير الأذكار',
           body: 'ألا بذكر الله تطمئن القلوب',
-          icon: './assets/icons/icon-192.png',
-          dir: 'rtl',
-          lang: 'ar'
+          tag: 'wird_adhkar_test',
+          url: './index.html#adhkar'
         });
+      } else {
+        WIRD.Reminders.notifyPermissionStatus(perm, 'تذكير داخل التطبيق فقط');
       }
+      render();
     });
 
     root.querySelector('#reset-all-stats-btn')?.addEventListener('click', () => {
