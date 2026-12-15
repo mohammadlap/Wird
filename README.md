@@ -90,21 +90,6 @@ python -m http.server 8080 --directory dist
 ```
 ثم افتح `http://localhost:8080`.
 
----
-
-## خطوات النشر المجاني على Netlify
-
-### الطريقة الأولى: السحب والإفلات (الأسرع)
-1. أنشئ نسخة الإنتاج عبر `node scripts/build.mjs` ليتم تحديث مجلد `dist/`.
-2. أنشئ حساباً مجانياً على [Netlify](https://www.netlify.com/).
-3. من لوحة التحكم اختر **Sites** ثم **Add new site** ← **Deploy manually**.
-4. اسحب مجلد **`dist`** وأفلته في منطقة الرفع (توجد بداخله `netlify.toml` و`_redirects` وملفات PWA جاهزة).
-
-### الطريقة الثانية: عبر GitHub
-1. ارفع ملفات المشروع إلى مستودع GitHub.
-2. في Netlify اختر **Import from Git** واربط المستودع.
-3. سيقرأ Netlify تلقائياً إعدادات [`netlify.toml`](./netlify.toml): **Build command** = `node scripts/build.mjs`، و**Publish directory** = `dist`.
-4. اضغط **Deploy site**.
 
 ---
 
