@@ -30,7 +30,8 @@
     favorites: { title: 'المفضلة', render: () => WIRD.Pages.Favorites.render() },
     stats: { title: 'الإحصائيات والإنجازات', render: () => WIRD.Pages.Stats.render() },
     search: { title: 'البحث الشامل', render: () => WIRD.Pages.Search.render() },
-    settings: { title: 'الإعدادات', render: () => WIRD.Pages.Settings.render() }
+    settings: { title: 'الإعدادات', render: () => WIRD.Pages.Settings.render() },
+    account: { title: 'الحساب الشخصي', render: () => WIRD.Pages.Account.render() }
   };
 
   let currentRoute = 'home';
@@ -51,6 +52,10 @@
   }
 
   function navigate(routeName, params = {}) {
+    if (WIRD.Auth && !WIRD.Auth.canEnterApp()) {
+      WIRD.Pages.AuthGate?.render?.();
+      return;
+    }
     const cleanRoute = ROUTES[routeName] ? routeName : 'home';
     const qs = new URLSearchParams(params).toString();
     const targetHash = qs ? `#${cleanRoute}?${qs}` : `#${cleanRoute}`;
@@ -97,6 +102,12 @@
     currentParams = params;
     const container = document.getElementById('app-view');
     if (!container) return;
+
+    if (WIRD.Auth && !WIRD.Auth.canEnterApp()) {
+      container.innerHTML = '';
+      WIRD.Pages.AuthGate?.render?.();
+      return;
+    }
 
     syncNavUI(routeName);
     container.innerHTML = '';

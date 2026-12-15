@@ -5,7 +5,7 @@
    for every page and asset.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.3.6';
+const CACHE_VERSION = 'wird-cache-v1.3.7';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 
@@ -22,6 +22,7 @@ const APP_SHELL_ASSETS = [
   './css/quran.css',
   './css/prayer.css',
   './css/features.css',
+  './css/auth.css',
   './data/tasbih-data.js',
   './data/adhkar-data.js',
   './data/hadiths-data.js',
@@ -30,8 +31,11 @@ const APP_SHELL_ASSETS = [
   './data/islamic-data.js',
   './data/ayah-daily-data.js',
   './data/quiz-friday-data.js',
+  './js/vendor/supabase.min.js',
   './js/core/arabic.js',
   './js/core/hijri.js',
+  './js/core/supabase-config.js',
+  './js/core/auth.js',
   './js/core/notifications.js',
   './js/core/storage.js',
   './js/core/quran-storage.js',
@@ -61,6 +65,8 @@ const APP_SHELL_ASSETS = [
   './js/pages/stats.js',
   './js/pages/search.js',
   './js/pages/settings.js',
+  './js/pages/auth-gate.js',
+  './js/pages/account.js',
   './js/app.js',
   './assets/icons/logo.svg',
   './assets/icons/icon.svg',

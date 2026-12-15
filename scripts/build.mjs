@@ -140,13 +140,18 @@ function compactHtmlSafely(html) {
 }
 
 function assertNoSecretsOrDebug(relPath, content) {
+  const isVendor = relPath.startsWith('js/vendor/');
   const checks = [
-    { name: 'debug console.log', re: /\bconsole\.log\s*\(/ },
-    { name: 'TODO/FIXME marker', re: /\b(?:TODO|FIXME)\b/ },
-    { name: 'dummy placeholder', re: /\blorem ipsum\b/i },
-    { name: 'sensitive secret/key', re: /(?:Bearer\s+[A-Za-z0-9\-_.=]+|AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9]{20,}|FIREBASE_TOKEN|SUPABASE_SERVICE_ROLE)/ }
+    { name: 'debug console.log', re: /\bconsole\.log\s*\(/, skipVendor: true },
+    { name: 'TODO/FIXME marker', re: /\b(?:TODO|FIXME)\b/, skipVendor: true },
+    { name: 'dummy placeholder', re: /\blorem ipsum\b/i, skipVendor: true },
+    {
+      name: 'sensitive secret/key',
+      re: /(?:Bearer\s+[A-Za-z0-9\-_.=]+|AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9]{20,}|FIREBASE_TOKEN|SUPABASE_SERVICE_ROLE|sb_secret_[A-Za-z0-9_-]{10,}|sbp_[A-Za-z0-9]{15,}|GOCSPX-[A-Za-z0-9_-]{10,})/
+    }
   ];
   for (const chk of checks) {
+    if (isVendor && chk.skipVendor) continue;
     assert.equal(chk.re.test(content), false, `Security/Debug check failed (${chk.name}) in ${relPath}`);
   }
 }

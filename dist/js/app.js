@@ -41,6 +41,7 @@
   }
 
   function openDailyDuaReminderIfNeeded() {
+    if (WIRD.Auth && !WIRD.Auth.canEnterApp()) return;
     const backdrop = document.getElementById('daily-dua-backdrop');
     if (!backdrop) return;
 
@@ -131,6 +132,7 @@
         <div class="more-section-group" style="margin-bottom:0;">
           <h3 class="more-section-heading">التفضيلات والأدوات</h3>
           <div class="more-menu-grid-3">
+            <button type="button" class="more-menu-tile" data-more-route="account">${WIRD.UI.icon('star')}<span>الحساب الشخصي</span></button>
             <button type="button" class="more-menu-tile" data-more-route="stats">${WIRD.UI.icon('chart')}<span>الإحصائيات</span></button>
             <button type="button" class="more-menu-tile" data-more-route="favorites">${WIRD.UI.icon('heartFilled')}<span>المفضلة</span></button>
             <button type="button" class="more-menu-tile" data-more-route="search">${WIRD.UI.icon('search')}<span>البحث الشامل</span></button>
@@ -166,8 +168,10 @@
 
     document.getElementById('header-search-btn')?.addEventListener('click', () => WIRD.Router.navigate('search'));
     document.getElementById('header-fav-btn')?.addEventListener('click', () => WIRD.Router.navigate('favorites'));
+    document.getElementById('header-account-btn')?.addEventListener('click', () => WIRD.Router.navigate('account'));
     document.getElementById('header-settings-btn')?.addEventListener('click', () => WIRD.Router.navigate('settings'));
     document.getElementById('desktop-search-btn')?.addEventListener('click', () => WIRD.Router.navigate('search'));
+    document.getElementById('desktop-account-btn')?.addEventListener('click', () => WIRD.Router.navigate('account'));
 
     document.querySelectorAll('[data-theme-toggle-btn]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -249,21 +253,74 @@
     });
   }
 
+  function syncAccountBadge() {
+    const authSt = WIRD.Auth?.getState?.();
+    const isAuthed = authSt?.status === 'authenticated';
+    const offline = WIRD.Auth?.isOffline?.() || false;
+    const p = authSt?.profile || {};
+    const label = p.display_name || (p.email ? p.email.split('@')[0] : '') || 'حسابي';
+
+    const desktopBtn = document.getElementById('desktop-account-btn');
+    if (desktopBtn) {
+      desktopBtn.style.display = isAuthed ? 'inline-flex' : 'none';
+      const labelNode = document.getElementById('desktop-account-label');
+      const dotNode = document.getElementById('desktop-account-dot');
+      if (labelNode) labelNode.textContent = label;
+      if (dotNode) dotNode.classList.toggle('is-offline', offline);
+    }
+
+    const mobileBtn = document.getElementById('header-account-btn');
+    if (mobileBtn) {
+      mobileBtn.style.display = isAuthed ? 'grid' : 'none';
+    }
+  }
+
+  let servicesStarted = false;
+  function startAuthenticatedServices() {
+    if (servicesStarted) return;
+    servicesStarted = true;
+    WIRD.Reminders.start();
+    if (WIRD.AdhanPlayer?.startAlertLoop) WIRD.AdhanPlayer.startAlertLoop();
+  }
+
   function init() {
     const state = WIRD.Store.getState();
     applyTheme(state.theme || 'light');
     bindNavigation();
+    setupPWA();
+    WIRD.Native?.init?.();
+
+    let wasAuthed = false;
+    if (WIRD.Auth?.subscribe) {
+      WIRD.Auth.subscribe((authSt) => {
+        const nowAuthed = authSt?.status === 'authenticated';
+        WIRD.Pages.AuthGate?.render?.();
+        syncAccountBadge();
+
+        if (nowAuthed && !wasAuthed) {
+          wasAuthed = true;
+          startAuthenticatedServices();
+          WIRD.Router.renderCurrent();
+          openDailyDuaReminderIfNeeded();
+        } else if (!nowAuthed) {
+          wasAuthed = false;
+          WIRD.UI?.closeModal?.();
+          closeDailyDuaReminder();
+          const container = document.getElementById('app-view');
+          if (container) container.innerHTML = '';
+        }
+      });
+    }
+
+    WIRD.Pages.AuthGate?.render?.();
     WIRD.Router.init();
-    openDailyDuaReminderIfNeeded();
+    WIRD.Auth?.init?.();
+
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         openDailyDuaReminderIfNeeded();
       }
     });
-    WIRD.Reminders.start();
-    if (WIRD.AdhanPlayer?.startAlertLoop) WIRD.AdhanPlayer.startAlertLoop();
-    WIRD.Native?.init?.();
-    setupPWA();
   }
 
   WIRD.App = {
