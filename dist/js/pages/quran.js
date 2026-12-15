@@ -8,6 +8,7 @@
   const WIRD = (global.WIRD = global.WIRD || {});
   WIRD.Pages = WIRD.Pages || {};
 
+  let activeView = 'chooser'; // 'chooser' | 'read' | 'listen'
   let activeMode = 'mushaf'; // 'mushaf' | 'index' | 'search' | 'bookmarks'
   let indexSubTab = 'surahs'; // 'surahs' | 'juz' | 'hizb'
   let indexFilter = '';
@@ -16,6 +17,7 @@
   let selectedAyahGlobal = null;
   let searchIndexCache = null;
   let audioUnsubscribe = null;
+  let listenChooserUnsub = null;
   let lastCelebrateBanner = '';
 
   function getSearchIndex() {
@@ -577,12 +579,109 @@
     `;
   }
 
+  function renderViewSwitcher() {
+    const listenSt = WIRD.QuranListenAudio?.getState?.();
+    const listenLive = Boolean(listenSt?.playing);
+    const sleepActive = (listenSt?.sleepRemainingSec || 0) > 0;
+    const headphones = WIRD.Pages.QuranListen?.HEADPHONES_ICON || WIRD.UI.icon('sparkles');
+
+    return `
+      <div class="quran-view-switcher" role="navigation" aria-label="اختيار وضع القرآن الكريم">
+        <button type="button" class="quran-switch-tab ${activeView === 'read' ? 'is-active' : ''}" data-choose-view="read">
+          ${WIRD.UI.icon('book')}
+          <span>القراءة</span>
+        </button>
+        <button type="button" class="quran-switch-tab ${activeView === 'listen' ? 'is-active' : ''}" data-choose-view="listen">
+          ${headphones}
+          <span>الاستماع</span>
+          ${listenLive ? '<span class="quran-live-dot" title="قيد التشغيل"></span>' : ''}
+          ${sleepActive ? '<span class="quran-timer-badge">⏱</span>' : ''}
+        </button>
+        <button type="button" class="quran-switch-home" data-choose-view="chooser" title="العودة إلى اختيار القراءة أو الاستماع">
+          الواجهتان
+        </button>
+      </div>
+    `;
+  }
+
+  function renderChooserHtml(qState, summary) {
+    const lastPosSurah = getSurah(qState.lastPosition?.surah || 1);
+    const lastPage = qState.lastPosition?.page || 1;
+    const listenEngine = WIRD.QuranListenAudio;
+    const listenSt = listenEngine?.getState?.();
+    const listenSurah = getSurah(listenSt?.surah || 1);
+    const listenReciter = listenEngine?.getReciter?.(listenSt?.reciterId);
+    const listenRecitersCount = (listenEngine?.getReciters?.() || []).length || 8;
+    const headphones = WIRD.Pages.QuranListen?.HEADPHONES_ICON || WIRD.UI.icon('sparkles');
+
+    const listenPos = listenSt?.currentTime || 0;
+    const listenDur = listenSt?.duration || 0;
+    const listenTimeText =
+      listenPos > 2
+        ? `استكمال عند ${listenEngine.formatTime(listenPos)}${listenDur > 0 ? ` / ${listenEngine.formatTime(listenDur)}` : ''}`
+        : `${WIRD.Arabic.formatNumber(listenRecitersCount)} قرّاء • سور كاملة موثوقة`;
+    const sleepSec = listenSt?.sleepRemainingSec || 0;
+
+    return `
+      <section class="quran-gateway-grid" aria-label="اختر قسم القراءة أو الاستماع">
+        <button type="button" class="quran-choice-card quran-choice-read" data-choose-view="read">
+          <div class="quran-choice-top">
+            <span class="quran-choice-badge">١ • المصحف والتفسير</span>
+            <span class="quran-choice-icon-wrap" aria-hidden="true">${WIRD.UI.icon('book')}</span>
+          </div>
+          <h2 class="quran-choice-title">القراءة</h2>
+          <p class="quran-choice-desc">
+            تلاوة المصحف الشريف صفحة بصفحة مع التفسير، الفهرس، البحث في الآيات، العلامات المرجعية ومتابعة الختمة اليومية.
+          </p>
+          <div class="quran-choice-meta">
+            <span class="pill pill-rose">آخر موضع: ${WIRD.Arabic.escapeHtml(lastPosSurah?.clean || 'الفاتحة')} • ص ${WIRD.Arabic.formatNumber(lastPage)}</span>
+            <span class="pill pill-berry">الختمة ${WIRD.Arabic.formatNumber(summary.khatmahPct)}% • اليوم ${WIRD.Arabic.formatNumber(summary.periods.todayPages)}/${WIRD.Arabic.formatNumber(summary.goalPages)}</span>
+          </div>
+          <span class="quran-choice-cta">
+            <span>فتح صفحة القراءة</span>
+            <span>←</span>
+          </span>
+        </button>
+
+        <button type="button" class="quran-choice-card quran-choice-listen" data-choose-view="listen">
+          <div class="quran-choice-top">
+            <span class="quran-choice-badge quran-choice-badge-listen">٢ • مشغل السور الكاملة</span>
+            <span class="quran-choice-icon-wrap is-plum" aria-hidden="true">${headphones}</span>
+          </div>
+          <h2 class="quran-choice-title">الاستماع</h2>
+          <p class="quran-choice-desc">
+            استماع متواصل للسور كاملة بصوت نخبة من القرّاء منهم مشاري العفاسي وعبد الرحمن مسعد، مع حفظ موضعك ومؤقت إيقاف تلقائي.
+          </p>
+          <div class="quran-choice-meta">
+            <span class="pill pill-plum">${listenSt?.playing ? '🔊 قيد التشغيل: ' : 'آخر تلاوة: '}${WIRD.Arabic.escapeHtml(listenSurah?.clean || 'الفاتحة')} • ${WIRD.Arabic.escapeHtml(listenReciter?.shortName || 'العفاسي')}</span>
+            <span class="pill pill-gold">${WIRD.Arabic.escapeHtml(listenTimeText)}${sleepSec > 0 ? ` • ⏱ ${listenEngine.formatTime(sleepSec)}` : ''}</span>
+          </div>
+          <span class="quran-choice-cta is-plum">
+            <span>فتح صفحة الاستماع</span>
+            <span>←</span>
+          </span>
+        </button>
+      </section>
+    `;
+  }
+
   function render() {
     const root = document.getElementById('page-quran');
     if (!root) return;
 
+    const isFreshMount = root.children.length === 0;
     const params = WIRD.Router.getParams();
     const qState = WIRD.QuranStore.getState();
+
+    if (isFreshMount) {
+      if (params.page || params.surah || params.tab || params.view === 'read') {
+        activeView = 'read';
+      } else if (params.view === 'listen') {
+        activeView = 'listen';
+      } else {
+        activeView = 'chooser';
+      }
+    }
 
     if (params.tab && ['mushaf', 'index', 'search', 'bookmarks'].includes(params.tab)) {
       activeMode = params.tab;
@@ -608,13 +707,46 @@
     const summary = WIRD.QuranMotivation.getSummary(qState);
     const lastPosSurah = getSurah(qState.lastPosition?.surah || 1);
 
+    const headerSubtitle =
+      activeView === 'chooser'
+        ? 'اختر القراءة في المصحف أو الاستماع للسور كاملة مع مؤقت النوم'
+        : activeView === 'listen'
+          ? 'استماع كامل للسور بصوت نخبة من القرّاء ومؤقت إيقاف تلقائي'
+          : `${WIRD.Arabic.escapeHtml(summary.currentLevel.icon)} ${WIRD.Arabic.escapeHtml(summary.currentLevel.title)} • آخر موضع: ${WIRD.Arabic.escapeHtml(lastPosSurah?.clean || 'الفاتحة')} (${WIRD.Arabic.formatNumber(qState.lastPosition?.page || 1)})`;
+
+    let bodyHtml = '';
+    if (activeView === 'chooser') {
+      bodyHtml = renderChooserHtml(qState, summary);
+    } else if (activeView === 'listen') {
+      bodyHtml = `
+        ${renderViewSwitcher()}
+        ${WIRD.Pages.QuranListen?.renderHtml?.() || ''}
+      `;
+    } else {
+      bodyHtml = `
+        ${renderViewSwitcher()}
+        <!-- Mode Tabs -->
+        <div class="tabs-scroll" style="flex-wrap:wrap;overflow-x:visible;" role="tablist" aria-label="أقسام القرآن الكريم">
+          <button type="button" class="tab-chip ${activeMode === 'mushaf' ? 'active' : ''}" data-q-mode="mushaf">المصحف الإلكتروني</button>
+          <button type="button" class="tab-chip ${activeMode === 'index' ? 'active' : ''}" data-q-mode="index">الفهرس (السور والأجزاء)</button>
+          <button type="button" class="tab-chip ${activeMode === 'search' ? 'active' : ''}" data-q-mode="search">البحث في الآيات</button>
+          <button type="button" class="tab-chip ${activeMode === 'bookmarks' ? 'active' : ''}" data-q-mode="bookmarks">العلامات المرجعية (${qState.bookmarks?.length || 0})</button>
+        </div>
+
+        ${activeMode === 'mushaf' ? renderMushafMode(qState, summary) : ''}
+        ${activeMode === 'index' ? renderIndexMode(qState, summary) : ''}
+        ${activeMode === 'search' ? renderSearchMode() : ''}
+        ${activeMode === 'bookmarks' ? renderBookmarksMode(qState) : ''}
+
+        ${renderAudioBar()}
+      `;
+    }
+
     root.innerHTML = `
       <section class="section-header">
         <div>
           <h1 class="section-title">${WIRD.UI.icon('book')} <span>القرآن الكريم</span></h1>
-          <p class="section-subtitle">
-            ${WIRD.Arabic.escapeHtml(summary.currentLevel.icon)} ${WIRD.Arabic.escapeHtml(summary.currentLevel.title)} • آخر موضع: ${WIRD.Arabic.escapeHtml(lastPosSurah?.clean || 'الفاتحة')} (${WIRD.Arabic.formatNumber(qState.lastPosition?.page || 1)})
-          </p>
+          <p class="section-subtitle">${headerSubtitle}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-plum btn-sm" id="quran-goto-journey">
@@ -624,20 +756,7 @@
         </div>
       </section>
 
-      <!-- Mode Tabs -->
-      <div class="tabs-scroll" style="flex-wrap:wrap;overflow-x:visible;" role="tablist" aria-label="أقسام القرآن الكريم">
-        <button type="button" class="tab-chip ${activeMode === 'mushaf' ? 'active' : ''}" data-q-mode="mushaf">المصحف الإلكتروني</button>
-        <button type="button" class="tab-chip ${activeMode === 'index' ? 'active' : ''}" data-q-mode="index">الفهرس (السور والأجزاء)</button>
-        <button type="button" class="tab-chip ${activeMode === 'search' ? 'active' : ''}" data-q-mode="search">البحث في الآيات</button>
-        <button type="button" class="tab-chip ${activeMode === 'bookmarks' ? 'active' : ''}" data-q-mode="bookmarks">العلامات المرجعية (${qState.bookmarks?.length || 0})</button>
-      </div>
-
-      ${activeMode === 'mushaf' ? renderMushafMode(qState, summary) : ''}
-      ${activeMode === 'index' ? renderIndexMode(qState, summary) : ''}
-      ${activeMode === 'search' ? renderSearchMode() : ''}
-      ${activeMode === 'bookmarks' ? renderBookmarksMode(qState) : ''}
-
-      ${renderAudioBar()}
+      ${bodyHtml}
     `;
 
     bindEvents(root, qState);
@@ -645,6 +764,22 @@
 
   function bindEvents(root, qState) {
     root.querySelector('#quran-goto-journey')?.addEventListener('click', () => WIRD.Router.navigate('quran-journey'));
+
+    root.querySelectorAll('[data-choose-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextView = btn.getAttribute('data-choose-view');
+        if (!['chooser', 'read', 'listen'].includes(nextView) || nextView === activeView) return;
+        activeView = nextView;
+        render();
+        if (typeof global.scrollTo === 'function') {
+          global.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      });
+    });
+
+    if (activeView === 'listen') {
+      WIRD.Pages.QuranListen?.bindEvents?.(root, render);
+    }
 
     root.querySelectorAll('[data-q-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -875,13 +1010,26 @@
     if (!audioUnsubscribe) {
       audioUnsubscribe = WIRD.QuranAudio.subscribe((aState) => {
         if (WIRD.Router.getCurrentRoute() !== 'quran') return;
-        if (activeMode === 'mushaf' && aState.page && aState.page !== currentPage && (aState.playing || aState.loading)) {
+        if (activeView === 'read' && activeMode === 'mushaf' && aState.page && aState.page !== currentPage && (aState.playing || aState.loading)) {
           currentPage = aState.page;
         }
-        render();
+        if (activeView === 'read') {
+          render();
+        }
+      });
+    }
+
+    if (!listenChooserUnsub && WIRD.QuranListenAudio?.subscribe) {
+      listenChooserUnsub = WIRD.QuranListenAudio.subscribe(() => {
+        if (WIRD.Router.getCurrentRoute() === 'quran' && activeView === 'chooser') {
+          render();
+        }
       });
     }
   }
 
-  WIRD.Pages.Quran = { render };
+  WIRD.Pages.Quran = {
+    render,
+    getActiveView: () => activeView
+  };
 })(window);

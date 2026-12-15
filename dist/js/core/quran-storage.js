@@ -23,6 +23,16 @@
         nightMode: false,
         reciterId: 'ar.alafasy'
       },
+      listening: {
+        surah: 1,
+        reciterId: 'ar.alafasy',
+        positionSec: 0,
+        durationSec: 0,
+        volume: 0.9,
+        autoNext: true,
+        repeatSurah: false,
+        updatedAt: null
+      },
       lastPosition: {
         page: 1,
         surah: 1,
@@ -412,6 +422,31 @@
     });
   }
 
+  function getListeningState() {
+    const s = getState();
+    return {
+      surah: 1,
+      reciterId: 'ar.alafasy',
+      positionSec: 0,
+      durationSec: 0,
+      volume: 0.9,
+      autoNext: true,
+      repeatSurah: false,
+      updatedAt: null,
+      ...(s.listening || {})
+    };
+  }
+
+  function updateListeningState(patch) {
+    return updateState((s) => {
+      s.listening = {
+        ...(s.listening || {}),
+        ...patch,
+        updatedAt: new Date().toISOString()
+      };
+    });
+  }
+
   function checkDueQuranReminder() {
     try {
       const state = getState();
@@ -455,6 +490,8 @@
     removeBookmark,
     setDailyGoal,
     updateReaderSettings,
+    getListeningState,
+    updateListeningState,
     checkDueQuranReminder
   };
 })(window);

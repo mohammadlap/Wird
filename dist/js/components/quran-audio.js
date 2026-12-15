@@ -62,6 +62,9 @@
 
   async function playGlobalAyah(globalNo, reciterIdOverride = null) {
     if (!audio) return;
+    if (WIRD.QuranListenAudio?.getState?.().playing) {
+      WIRD.QuranListenAudio.pause();
+    }
     const row = findAyahByGlobal(globalNo);
     if (!row) return;
 
