@@ -147,11 +147,28 @@
     return state;
   }
 
-  function updateState(mutator) {
+  function updateState(mutator, opts = {}) {
     const state = getState();
     mutator(state);
+    state.updatedAt = new Date().toISOString();
     saveState(state);
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('app');
+    }
     return state;
+  }
+
+  function replaceFromCloud(incoming) {
+    const defaults = createDefaultState();
+    const migrated = incoming && typeof incoming === 'object' ? mergeDeep(defaults, incoming) : defaults;
+    migrated.schemaVersion = SCHEMA_VERSION;
+    if (incoming && typeof incoming.updatedAt === 'string') {
+      migrated.updatedAt = incoming.updatedAt;
+    }
+    memoryFallback = migrated;
+    ensureTodayBucket(memoryFallback);
+    saveState(memoryFallback);
+    return memoryFallback;
   }
 
   function getAllTasbihPhrases() {
@@ -380,6 +397,8 @@
   WIRD.Store = {
     getState,
     updateState,
+    replaceFromCloud,
+    createDefaultState,
     getAllTasbihPhrases,
     getPhraseById,
     incrementTasbih,

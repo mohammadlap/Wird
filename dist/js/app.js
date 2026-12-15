@@ -22,12 +22,16 @@
     return dailyDuaDismissedDateMemory;
   }
 
-  function saveDailyDuaDate(dateKey) {
+  function saveDailyDuaDate(dateKey, opts = {}) {
     dailyDuaDismissedDateMemory = dateKey;
     try {
-      global.localStorage.setItem(DAILY_DUA_STORAGE_KEY, dateKey);
+      if (dateKey) global.localStorage.setItem(DAILY_DUA_STORAGE_KEY, dateKey);
+      else global.localStorage.removeItem(DAILY_DUA_STORAGE_KEY);
     } catch (_) {
       // Safe fallback in memory
+    }
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('dailyDua');
     }
   }
 
@@ -64,16 +68,18 @@
     backdrop.setAttribute('aria-hidden', 'false');
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, opts = {}) {
     const clean = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', clean);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', clean === 'dark' ? '#2A212F' : '#B65D7A');
     }
-    WIRD.Store.updateState((s) => {
-      s.theme = clean;
-    });
+    if (!opts.skipStore) {
+      WIRD.Store.updateState((s) => {
+        s.theme = clean;
+      }, { skipSync: Boolean(opts.skipSync) });
+    }
     WIRD.Native?.syncStatusBar?.(clean);
     syncThemeIcons(clean);
   }
@@ -133,6 +139,7 @@
           <h3 class="more-section-heading">التفضيلات والأدوات</h3>
           <div class="more-menu-grid-3">
             <button type="button" class="more-menu-tile" data-more-route="account">${WIRD.UI.icon('star')}<span>الحساب الشخصي</span></button>
+            ${WIRD.Auth?.isAdmin?.() ? `<button type="button" class="more-menu-tile" data-more-route="admin">${WIRD.UI.icon('settings')}<span>لوحة الإدارة</span></button>` : ''}
             <button type="button" class="more-menu-tile" data-more-route="stats">${WIRD.UI.icon('chart')}<span>الإحصائيات</span></button>
             <button type="button" class="more-menu-tile" data-more-route="favorites">${WIRD.UI.icon('heartFilled')}<span>المفضلة</span></button>
             <button type="button" class="more-menu-tile" data-more-route="search">${WIRD.UI.icon('search')}<span>البحث الشامل</span></button>
@@ -273,6 +280,11 @@
     if (mobileBtn) {
       mobileBtn.style.display = isAuthed ? 'grid' : 'none';
     }
+
+    const adminSidebarBtn = document.getElementById('sidebar-admin-btn');
+    if (adminSidebarBtn) {
+      adminSidebarBtn.style.display = isAuthed && WIRD.Auth?.isAdmin?.() ? 'flex' : 'none';
+    }
   }
 
   let servicesStarted = false;
@@ -285,10 +297,11 @@
 
   function init() {
     const state = WIRD.Store.getState();
-    applyTheme(state.theme || 'light');
+    applyTheme(state.theme || 'light', { skipStore: true, skipSync: true });
     bindNavigation();
     setupPWA();
     WIRD.Native?.init?.();
+    WIRD.CloudSync?.init?.();
 
     let wasAuthed = false;
     if (WIRD.Auth?.subscribe) {
@@ -302,8 +315,15 @@
           startAuthenticatedServices();
           WIRD.Router.renderCurrent();
           openDailyDuaReminderIfNeeded();
+          WIRD.CloudSync?.syncOnLogin?.();
+          WIRD.AdminService?.refreshPublicOperationalData?.().then(() => {
+            if (WIRD.Router?.getCurrentRoute?.() === 'home') {
+              WIRD.Router.renderCurrent();
+            }
+          }).catch(() => {});
         } else if (!nowAuthed) {
           wasAuthed = false;
+          WIRD.CloudSync?.resetSessionRuntime?.();
           WIRD.UI?.closeModal?.();
           closeDailyDuaReminder();
           const container = document.getElementById('app-view');
@@ -328,7 +348,9 @@
     applyTheme,
     openMoreMenuModal,
     openDailyDuaReminderIfNeeded,
-    closeDailyDuaReminder
+    closeDailyDuaReminder,
+    getDailyDuaDate: getSavedDailyDuaDate,
+    setDailyDuaDateFromCloud: (dateKey) => saveDailyDuaDate(dateKey, { skipSync: true })
   };
 
   if (document.readyState === 'loading') {

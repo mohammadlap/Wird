@@ -31,7 +31,8 @@
     stats: { title: 'الإحصائيات والإنجازات', render: () => WIRD.Pages.Stats.render() },
     search: { title: 'البحث الشامل', render: () => WIRD.Pages.Search.render() },
     settings: { title: 'الإعدادات', render: () => WIRD.Pages.Settings.render() },
-    account: { title: 'الحساب الشخصي', render: () => WIRD.Pages.Account.render() }
+    account: { title: 'الحساب الشخصي', render: () => WIRD.Pages.Account.render() },
+    admin: { title: 'لوحة الإدارة', render: () => WIRD.Pages.Admin.render() }
   };
 
   let currentRoute = 'home';

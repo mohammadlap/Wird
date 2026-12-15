@@ -157,6 +157,10 @@
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
 <span>الحساب الشخصي</span>
 </button>
+<button type="button" class="sidebar-nav-item" id="sidebar-admin-btn" data-nav-route="admin" style="display:none;">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+<span>لوحة الإدارة</span>
+</button>
 </nav>
 <div class="sidebar-footer-tools">
 <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle-btn style="width:100%;justify-content:space-between;">
@@ -348,6 +352,10 @@ aria-label="حساب المطور محمد الشيخ على Instagram"
 
 <script defer src="./js/core/features-storage.js"></script>
 
+<script defer src="./js/core/cloud-sync.js"></script>
+
+<script defer src="./js/core/admin-service.js"></script>
+
 <script defer src="./js/core/native-bridge.js"></script>
 
 <script defer src="./js/core/router.js"></script>
@@ -395,6 +403,8 @@ aria-label="حساب المطور محمد الشيخ على Instagram"
 <script defer src="./js/pages/auth-gate.js"></script>
 
 <script defer src="./js/pages/account.js"></script>
+
+<script defer src="./js/pages/admin.js"></script>
 
 <script defer src="./js/app.js"></script>
 </body>

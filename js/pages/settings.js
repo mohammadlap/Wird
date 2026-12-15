@@ -34,13 +34,22 @@
           const authSt = WIRD.Auth.getState();
           const prof = authSt.profile || {};
           const accName = prof.display_name || prof.email || authSt.user?.email || 'حسابي';
+          const syncSt = WIRD.CloudSync?.getStatus?.();
+          const syncNote = syncSt?.pendingChanges
+            ? 'بانتظار المزامنة'
+            : syncSt?.lastSyncedAt
+              ? 'متزامن سحابياً'
+              : 'مزامنة سحابية';
           return `
             <div class="setting-row">
               <div class="setting-info">
                 <h4>الحساب الشخصي (${WIRD.Arabic.escapeHtml(WIRD.Auth.getRoleLabel(prof.role))})</h4>
-                <p>${WIRD.Arabic.escapeHtml(accName)} • ${WIRD.Auth.isOffline() ? 'وضع عدم الاتصال' : 'متصل وموثّق'}</p>
+                <p>${WIRD.Arabic.escapeHtml(accName)} • ${WIRD.Auth.isOffline() ? 'وضع عدم الاتصال' : 'متصل وموثّق'} • ${WIRD.Arabic.escapeHtml(syncNote)}</p>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="settings-open-account-btn">إدارة الحساب</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${WIRD.Auth.isAdmin?.() ? `<button type="button" class="btn btn-primary btn-sm" id="settings-open-admin-btn">لوحة الإدارة</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" id="settings-open-account-btn">إدارة الحساب</button>
+              </div>
             </div>
           `;
         })() : ''}
@@ -185,6 +194,7 @@
     `;
 
     root.querySelector('#settings-open-account-btn')?.addEventListener('click', () => WIRD.Router.navigate('account'));
+    root.querySelector('#settings-open-admin-btn')?.addEventListener('click', () => WIRD.Router.navigate('admin'));
     root.querySelector('#settings-open-prayer-btn')?.addEventListener('click', () => WIRD.Router.navigate('prayer'));
     root.querySelector('#settings-open-friday-btn')?.addEventListener('click', () => WIRD.Router.navigate('friday'));
     root.querySelector('#settings-change-city-btn')?.addEventListener('click', () => WIRD.Pages.Prayer.openCitySelectorModal());

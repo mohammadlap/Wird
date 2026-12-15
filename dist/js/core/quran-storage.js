@@ -192,11 +192,26 @@
     return loadState();
   }
 
-  function updateState(mutator) {
+  function updateState(mutator, opts = {}) {
     const state = getState();
     mutator(state);
+    state.updatedAt = new Date().toISOString();
     saveState(state);
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('quran');
+    }
     return state;
+  }
+
+  function replaceFromCloud(incoming) {
+    const defaults = createDefaultQuranState();
+    const merged = incoming && typeof incoming === 'object' ? mergeDeep(defaults, incoming) : defaults;
+    if (incoming && typeof incoming.updatedAt === 'string') {
+      merged.updatedAt = incoming.updatedAt;
+    }
+    memoryCache = merged;
+    saveState(merged);
+    return merged;
   }
 
   // Only updates reading position (bookmark of where user stopped) — NEVER counts page as read
@@ -479,6 +494,8 @@
   WIRD.QuranStore = {
     getState,
     updateState,
+    replaceFromCloud,
+    createDefaultQuranState,
     setLastPosition,
     isPageConfirmedInKhatmah,
     confirmPageRead,

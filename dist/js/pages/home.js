@@ -407,6 +407,35 @@
         </div>
       </section>
 
+      ${(() => {
+        const cfg = WIRD.AdminService?.getCachedConfig?.() || {};
+        const maint = cfg.maintenance_mode || {};
+        const anns = WIRD.AdminService?.getCachedAnnouncements?.() || [];
+        if (!maint.enabled && !anns.length) return '';
+        return `
+          <div class="home-ann-stack" aria-label="إعلانات الإدارة">
+            ${maint.enabled ? `
+              <div class="home-ann-banner is-maintenance">
+                <div style="flex:1;">
+                  <strong style="display:block;font-size:0.9rem;">تنويه صيانة</strong>
+                  <span style="font-size:0.82rem;color:var(--text-secondary);">${WIRD.Arabic.escapeHtml(maint.message || 'تجري الآن تحديثات لتحسين الخدمة.')}</span>
+                </div>
+              </div>
+            ` : ''}
+            ${anns.map((a) => `
+              <div class="home-ann-banner is-${WIRD.Arabic.escapeHtml(a.variant || 'info')}" data-ann-card="${WIRD.Arabic.escapeHtml(a.id)}">
+                <div style="flex:1;min-width:0;">
+                  <strong style="display:block;font-size:0.9rem;">${WIRD.Arabic.escapeHtml(a.title)}</strong>
+                  <p style="margin:3px 0 0;font-size:0.82rem;color:var(--text-secondary);line-height:1.6;">${WIRD.Arabic.escapeHtml(a.body)}</p>
+                  ${a.target_route ? `<button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-ann-route="${WIRD.Arabic.escapeHtml(a.target_route)}">انتقال للقسم</button>` : ''}
+                </div>
+                <button type="button" class="icon-btn" data-ann-dismiss="${WIRD.Arabic.escapeHtml(a.id)}" aria-label="إخفاء الإعلان" title="إخفاء">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      })()}
+
       <div class="home-grid">
         <!-- 4-Tile Core Worship Shortcuts -->
         <section>
@@ -589,6 +618,18 @@
 
     root.querySelectorAll('[data-home-route]').forEach((btn) => {
       btn.addEventListener('click', () => WIRD.Router.navigate(btn.getAttribute('data-home-route')));
+    });
+
+    root.querySelectorAll('[data-ann-route]').forEach((btn) => {
+      btn.addEventListener('click', () => WIRD.Router.navigate(btn.getAttribute('data-ann-route')));
+    });
+
+    root.querySelectorAll('[data-ann-dismiss]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-ann-dismiss');
+        WIRD.AdminService?.dismissAnnouncement?.(id);
+        root.querySelector(`[data-ann-card="${id}"]`)?.remove();
+      });
     });
 
     root.querySelector('#home-quick-tap')?.addEventListener('click', () => {

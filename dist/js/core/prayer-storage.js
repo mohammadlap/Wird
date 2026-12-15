@@ -117,9 +117,10 @@
     }
   }
 
-  function updatePrayerState(mutator) {
+  function updatePrayerState(mutator, opts = {}) {
     const s = getPrayerState();
     mutator(s);
+    s.updatedAt = new Date().toISOString();
     savePrayerState(s);
     if (WIRD.AdhanPlayer?.syncWithServiceWorker) {
       WIRD.AdhanPlayer.syncWithServiceWorker();
@@ -127,7 +128,27 @@
     if (WIRD.Native?.scheduleSync) {
       WIRD.Native.scheduleSync();
     }
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('prayer');
+    }
     return s;
+  }
+
+  function replacePrayerFromCloud(incoming) {
+    const def = createDefaultPrayerState();
+    const next = incoming && typeof incoming === 'object' ? mergeDeep(def, incoming) : def;
+    if (incoming && typeof incoming.updatedAt === 'string') {
+      next.updatedAt = incoming.updatedAt;
+    }
+    prayerMem = next;
+    savePrayerState(next);
+    if (WIRD.AdhanPlayer?.syncWithServiceWorker) {
+      WIRD.AdhanPlayer.syncWithServiceWorker();
+    }
+    if (WIRD.Native?.scheduleSync) {
+      WIRD.Native.scheduleSync();
+    }
+    return next;
   }
 
   function setCity(countryCode, cityId) {
@@ -166,11 +187,26 @@
     }
   }
 
-  function updateTrackerState(mutator) {
+  function updateTrackerState(mutator, opts = {}) {
     const s = getTrackerState();
     mutator(s);
+    s.updatedAt = new Date().toISOString();
     saveTrackerState(s);
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('tracker');
+    }
     return s;
+  }
+
+  function replaceTrackerFromCloud(incoming) {
+    const def = createDefaultTrackerState();
+    const next = incoming && typeof incoming === 'object' ? mergeDeep(def, incoming) : def;
+    if (incoming && typeof incoming.updatedAt === 'string') {
+      next.updatedAt = incoming.updatedAt;
+    }
+    trackerMem = next;
+    saveTrackerState(next);
+    return next;
   }
 
   function togglePrayerCompleted(prayerKey, dateKey = WIRD.Dates.getLocalDateKey()) {
@@ -227,9 +263,13 @@
   WIRD.PrayerStore = {
     getPrayerState,
     updatePrayerState,
+    replacePrayerFromCloud,
+    createDefaultPrayerState,
     setCity,
     getTrackerState,
     updateTrackerState,
+    replaceTrackerFromCloud,
+    createDefaultTrackerState,
     togglePrayerCompleted,
     isPrayerCompleted,
     toggleFastingDate,

@@ -5,7 +5,7 @@
    for every page and asset.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.3.8';
+const CACHE_VERSION = 'wird-cache-v1.4.0';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 
@@ -43,6 +43,8 @@ const APP_SHELL_ASSETS = [
   './js/core/prayer-calc.js',
   './js/core/prayer-storage.js',
   './js/core/features-storage.js',
+  './js/core/cloud-sync.js',
+  './js/core/admin-service.js',
   './js/core/native-bridge.js',
   './js/core/router.js',
   './js/components/ui.js',
@@ -67,6 +69,7 @@ const APP_SHELL_ASSETS = [
   './js/pages/settings.js',
   './js/pages/auth-gate.js',
   './js/pages/account.js',
+  './js/pages/admin.js',
   './js/app.js',
   './assets/icons/logo.svg',
   './assets/icons/icon.svg',

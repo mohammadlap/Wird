@@ -82,11 +82,26 @@
     }
   }
 
-  function updateState(mutator) {
+  function updateState(mutator, opts = {}) {
     const s = getState();
     mutator(s);
+    s.updatedAt = new Date().toISOString();
     saveState(s);
+    if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
+      WIRD.CloudSync.markDirty('features');
+    }
     return s;
+  }
+
+  function replaceFromCloud(incoming) {
+    const def = createDefaultFeaturesState();
+    const next = incoming && typeof incoming === 'object' ? mergeDeep(def, incoming) : def;
+    if (incoming && typeof incoming.updatedAt === 'string') {
+      next.updatedAt = incoming.updatedAt;
+    }
+    memCache = next;
+    saveState(next);
+    return next;
   }
 
   function shuffleArray(arr) {
@@ -217,6 +232,8 @@
   WIRD.FeaturesStore = {
     getState,
     updateState,
+    replaceFromCloud,
+    createDefaultFeaturesState,
     selectQuizQuestions,
     recordQuizRound,
     clearQuizHistory,

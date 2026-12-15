@@ -352,3 +352,134 @@ body.is-auth-locked .daily-dua-backdrop {
     border-radius: var(--radius-lg);
   }
 }
+
+/* Admin Dashboard & Operational Banners */
+.admin-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-tab-btn {
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-tab-btn.is-active {
+  background: var(--bg-header-grad);
+  color: var(--text-on-brand);
+  border-color: transparent;
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.admin-kpi-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.admin-kpi-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.admin-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.admin-filter-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-list-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.admin-item-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 10px;
+}
+
+.admin-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.home-ann-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.home-ann-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-soft-grad);
+  border: 1px solid var(--border-accent);
+}
+
+.home-ann-banner.is-warning,
+.home-ann-banner.is-maintenance {
+  background: var(--color-danger-bg);
+  border-color: rgba(184, 74, 88, 0.35);
+}
+
+.home-ann-banner.is-reminder {
+  background: var(--color-success-bg);
+  border-color: rgba(62, 142, 110, 0.3);
+}
+
+@media (max-width: 640px) {
+  .admin-filter-row {
+    grid-template-columns: 1fr;
+  }
+}
