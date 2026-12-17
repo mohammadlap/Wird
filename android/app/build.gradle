@@ -7,8 +7,8 @@ android {
         applicationId "com.mohammadlap.wird"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 153
-        versionName "1.5.3"
+        versionCode 154
+        versionName "1.5.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -21,6 +21,7 @@ android {
             def ksPath = System.getenv("WIRD_KEYSTORE_PATH")
             if (ksPath) {
                 storeFile file(ksPath)
+                storeType "PKCS12"
                 storePassword System.getenv("WIRD_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("WIRD_KEY_ALIAS")
                 keyPassword System.getenv("WIRD_KEY_PASSWORD")
