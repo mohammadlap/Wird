@@ -1,5 +1,5 @@
 /* ==========================================================================
-   WIRD | وِرد — Admin & Super Admin Dashboard (`#admin`)
+   WIRD | وِرد — Admin & Super Admin Dashboard (`#admin`, Matched Reference UI)
    All sensitive actions execute server-side via Edge Function & strict RLS.
    ========================================================================== */
 
@@ -13,6 +13,7 @@
     tab: 'overview',
     loading: false,
     error: '',
+    lastRefreshedAt: null,
     overview: null,
     users: [],
     usersTotal: 0,
@@ -21,6 +22,7 @@
     usersQuery: '',
     usersRoleFilter: 'all',
     usersStatusFilter: 'all',
+    showAdvancedFilters: false,
     announcements: [],
     feedback: [],
     feedbackStatusFilter: 'all',
@@ -42,6 +44,11 @@
 
   function formatNum(n) {
     return Number(n || 0).toLocaleString('en-US');
+  }
+
+  function getInitial(name, email) {
+    const src = String(name || email || 'و').trim();
+    return src.charAt(0).toUpperCase();
   }
 
   function variantLabel(v) {
@@ -72,6 +79,43 @@
     return map[s] || { label: s, cls: 'pill-plum' };
   }
 
+  function exportUsersCsv() {
+    if (!state.users.length) {
+      WIRD.Notify.toast('لا توجد بيانات مستخدمين للتصدير حالياً', 'warning');
+      return;
+    }
+    const headers = ['id', 'display_name', 'email', 'role', 'status', 'provider', 'total_tasbih', 'total_pages_read', 'platform', 'created_at'];
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = state.users.map((u) => [
+      u.id,
+      u.display_name || '',
+      u.email || '',
+      u.role || 'user',
+      u.status || 'active',
+      u.auth?.provider || 'email',
+      u.activity?.total_tasbih ?? 0,
+      u.activity?.total_pages_read ?? 0,
+      u.activity?.platform || 'web',
+      u.created_at || ''
+    ].map(esc).join(','));
+
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `wird-users-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      WIRD.Notify.toast('تم تصدير قائمة المستخدمين بنجاح', 'success');
+    } catch (_) {
+      WIRD.Notify.toast('تعذر إنشاء ملف التصدير', 'warning');
+    }
+  }
+
   async function loadTabData(tab = state.tab) {
     if (!WIRD.Auth?.isAdmin?.() || WIRD.Auth?.isOffline?.()) return;
     state.loading = true;
@@ -83,15 +127,22 @@
         const res = await WIRD.AdminService.getOverview();
         state.overview = res.overview || null;
       } else if (tab === 'users') {
-        const res = await WIRD.AdminService.listUsers({
-          page: state.usersPage,
-          pageSize: state.usersPageSize,
-          query: state.usersQuery,
-          role: state.usersRoleFilter,
-          status: state.usersStatusFilter
-        });
-        state.users = res.users || [];
-        state.usersTotal = Number(res.total || 0);
+        const jobs = [
+          WIRD.AdminService.listUsers({
+            page: state.usersPage,
+            pageSize: state.usersPageSize,
+            query: state.usersQuery,
+            role: state.usersRoleFilter,
+            status: state.usersStatusFilter
+          })
+        ];
+        if (!state.overview) {
+          jobs.push(WIRD.AdminService.getOverview().catch(() => null));
+        }
+        const [usersRes, ovRes] = await Promise.all(jobs);
+        state.users = usersRes.users || [];
+        state.usersTotal = Number(usersRes.total || 0);
+        if (ovRes?.overview) state.overview = ovRes.overview;
       } else if (tab === 'announcements') {
         state.announcements = await WIRD.AdminService.adminListAnnouncements();
       } else if (tab === 'feedback') {
@@ -106,8 +157,9 @@
         state.config = op.config || state.config;
         state.auditLogs = logs || [];
       }
+      state.lastRefreshedAt = new Date().toISOString();
     } catch (err) {
-      state.error = err?.message || 'تعذر تحميل بيانات الإدارة';
+      state.error = err?.message || 'تعذر الاتصال بخدمة الحسابات';
     } finally {
       state.loading = false;
       renderViewOnly();
@@ -117,43 +169,68 @@
   function renderOverviewTab() {
     const ov = state.overview;
     if (!ov) {
-      return `<div class="card"><p style="margin:0;color:var(--text-muted);">اضغط تحديث لعرض الإحصائيات العامة.</p></div>`;
+      return `
+        <section class="adm-overview-shell">
+          <h2 style="margin:0;font-size:1.05rem;font-weight:800;color:var(--text-primary);">نظرة عامة على الإحصائيات</h2>
+          <div class="adm-empty-center">
+            <div style="width:58px;height:58px;margin:0 auto 10px;border-radius:16px;background:rgba(182,93,122,0.12);color:#682143;display:grid;place-items:center;">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            </div>
+            <p style="margin:0 0 12px;font-size:0.88rem;color:var(--text-secondary);">اضغط تحديث لعرض الإحصائيات العامة</p>
+            <button type="button" class="acc-cta-plum" id="admin-overview-refresh-btn" style="width:auto;padding:10px 20px;">
+              تحديث البيانات الآن
+            </button>
+          </div>
+          <div class="adm-overview-strip">
+            <div><span>إجمالي المستخدمين</span><strong>•••••</strong></div>
+            <div><span>البلاغات النشطة</span><strong>•••••</strong></div>
+            <div><span>الحسابات النشطة</span><strong>•••••</strong></div>
+          </div>
+          <div style="text-align:center;font-size:0.78rem;color:var(--text-muted);">بانتظار التحديث...</div>
+        </section>
+      `;
     }
+
     return `
-      <div class="admin-kpi-grid">
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">إجمالي الحسابات</div>
-          <div class="admin-kpi-value">${formatNum(ov.totalUsers)}</div>
+      <section class="adm-overview-shell">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <h2 style="margin:0;font-size:1.05rem;font-weight:800;color:var(--text-primary);">نظرة عامة على الإحصائيات</h2>
+          <span style="font-size:0.75rem;color:var(--text-muted);">آخر تحديث: ${WIRD.Arabic.escapeHtml(formatDate(state.lastRefreshedAt))}</span>
         </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">حسابات نشطة</div>
-          <div class="admin-kpi-value" style="color:var(--color-success);">${formatNum(ov.activeUsers)}</div>
+
+        <div class="adm-overview-strip">
+          <div><span>إجمالي المستخدمين</span><strong>${formatNum(ov.totalUsers)}</strong></div>
+          <div><span>البلاغات الجديدة</span><strong>${formatNum(ov.openFeedbackCount)}</strong></div>
+          <div><span>الحسابات النشطة</span><strong style="color:var(--color-success);">${formatNum(ov.activeUsers)}</strong></div>
         </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">حسابات معطّلة</div>
-          <div class="admin-kpi-value" style="color:var(--color-danger);">${formatNum(ov.disabledUsers)}</div>
+
+        <div class="admin-kpi-grid">
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">المشرفون والأعلون</div>
+            <div class="admin-kpi-value">${formatNum(Number(ov.adminsCount || 0) + Number(ov.superAdminsCount || 0))}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">حسابات معطّلة</div>
+            <div class="admin-kpi-value" style="color:var(--color-danger);">${formatNum(ov.disabledUsers)}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">الويب / Android</div>
+            <div class="admin-kpi-value">${formatNum(ov.webUsers)} / ${formatNum(ov.androidUsers)}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">إجمالي التسبيحات</div>
+            <div class="admin-kpi-value">${formatNum(ov.totalTasbih)}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">صفحات القرآن</div>
+            <div class="admin-kpi-value">${formatNum(ov.totalPagesRead)}</div>
+          </div>
+          <div class="admin-kpi-card">
+            <div class="admin-kpi-label">الختمات المكتملة</div>
+            <div class="admin-kpi-value">${formatNum(ov.totalKhatmahs)}</div>
+          </div>
         </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">المشرفون</div>
-          <div class="admin-kpi-value">${formatNum(Number(ov.adminsCount || 0) + Number(ov.superAdminsCount || 0))}</div>
-        </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">بلاغات جديدة</div>
-          <div class="admin-kpi-value">${formatNum(ov.openFeedbackCount)}</div>
-        </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">الويب / Android</div>
-          <div class="admin-kpi-value">${formatNum(ov.webUsers)} / ${formatNum(ov.androidUsers)}</div>
-        </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">إجمالي التسبيحات</div>
-          <div class="admin-kpi-value">${formatNum(ov.totalTasbih)}</div>
-        </div>
-        <div class="admin-kpi-card">
-          <div class="admin-kpi-label">صفحات القرآن / الختمات</div>
-          <div class="admin-kpi-value">${formatNum(ov.totalPagesRead)} / ${formatNum(ov.totalKhatmahs)}</div>
-        </div>
-      </div>
+      </section>
     `;
   }
 
@@ -161,87 +238,145 @@
     const myId = WIRD.Auth?.getState?.()?.user?.id || '';
     const isSuper = WIRD.Auth?.isSuperAdmin?.() || false;
     const totalPages = Math.max(1, Math.ceil(state.usersTotal / state.usersPageSize));
+    const ov = state.overview;
+    const staffCount = ov ? Number(ov.adminsCount || 0) + Number(ov.superAdminsCount || 0) : state.users.filter((u) => u.role !== 'user').length;
+    const activeCount = ov ? Number(ov.activeUsers || 0) : state.users.filter((u) => u.status === 'active').length;
+    const totalUsersKpi = ov ? Number(ov.totalUsers || 0) : state.usersTotal;
 
     return `
-      <section class="card" style="margin-bottom:12px;">
-        <div class="admin-filter-row">
-          <input type="search" id="admin-user-search" class="input-field" placeholder="بحث بالاسم أو البريد الإلكتروني..." value="${WIRD.Arabic.escapeHtml(state.usersQuery)}" />
-          <select id="admin-user-role-filter" class="select-field" aria-label="تصفية حسب الدور">
-            <option value="all" ${state.usersRoleFilter === 'all' ? 'selected' : ''}>كل الأدوار</option>
-            <option value="user" ${state.usersRoleFilter === 'user' ? 'selected' : ''}>مستخدم</option>
-            <option value="admin" ${state.usersRoleFilter === 'admin' ? 'selected' : ''}>مشرف</option>
-            <option value="super_admin" ${state.usersRoleFilter === 'super_admin' ? 'selected' : ''}>مشرف أعلى</option>
-          </select>
-          <select id="admin-user-status-filter" class="select-field" aria-label="تصفية حسب الحالة">
-            <option value="all" ${state.usersStatusFilter === 'all' ? 'selected' : ''}>كل الحالات</option>
-            <option value="active" ${state.usersStatusFilter === 'active' ? 'selected' : ''}>نشط</option>
-            <option value="disabled" ${state.usersStatusFilter === 'disabled' ? 'selected' : ''}>معطّل</option>
-          </select>
+      <!-- Top 3 Tinted KPI Cards -->
+      <div class="adm-users-kpis">
+        <div class="adm-kpi-tinted is-cream">
+          <small>المشرفون والطاقم</small>
+          <strong>${formatNum(staffCount)} مشرف</strong>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.82rem;color:var(--text-muted);">
-          <span>العدد الإجمالي: <strong>${formatNum(state.usersTotal)}</strong></span>
-          <button type="button" class="btn btn-primary btn-sm" id="admin-user-search-btn">تطبيق البحث</button>
+        <div class="adm-kpi-tinted is-mint">
+          <small>النشطون حالياً</small>
+          <strong style="color:var(--color-success);">${formatNum(activeCount)}</strong>
         </div>
-      </section>
+        <div class="adm-kpi-tinted is-rose">
+          <small>إجمالي المستخدمين</small>
+          <strong>${formatNum(totalUsersKpi)}</strong>
+        </div>
+      </div>
 
+      <!-- Search + Filter Bar -->
+      <div class="adm-search-bar-row">
+        <div class="adm-search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="admin-user-search" placeholder="ابحث بالاسم أو البريد الإلكتروني..." value="${WIRD.Arabic.escapeHtml(state.usersQuery)}" />
+        </div>
+        <button type="button" class="icon-btn" id="admin-toggle-filters-btn" title="تصفية متقدمة" aria-label="تصفية متقدمة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </button>
+      </div>
+
+      <!-- Quick Filter Chips -->
+      <div class="adm-chip-row">
+        <button type="button" class="adm-filter-chip ${state.usersRoleFilter === 'all' && state.usersStatusFilter === 'all' ? 'is-active' : ''}" data-quick-filter="all">
+          الكل (${formatNum(state.usersTotal)})
+        </button>
+        <button type="button" class="adm-filter-chip ${state.usersRoleFilter === 'super_admin' ? 'is-active' : ''}" data-quick-filter="super_admin">
+          مشرف أعلى
+        </button>
+        <button type="button" class="adm-filter-chip ${state.usersRoleFilter === 'admin' ? 'is-active' : ''}" data-quick-filter="admin">
+          المشرفون
+        </button>
+        <button type="button" class="adm-filter-chip ${state.usersStatusFilter === 'active' && state.usersRoleFilter === 'all' ? 'is-active' : ''}" data-quick-filter="active">
+          النشطون
+        </button>
+        <button type="button" class="adm-filter-chip ${state.usersStatusFilter === 'disabled' ? 'is-active' : ''}" data-quick-filter="disabled">
+          المعطّلون / القيود
+        </button>
+      </div>
+
+      <!-- Collapsible Advanced Selectors (always rendered in DOM for full sync) -->
+      <div class="card" id="admin-advanced-filters-box" style="margin-bottom:10px;padding:10px 12px;display:${state.showAdvancedFilters ? 'grid' : 'none'};grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+        <select id="admin-user-role-filter" class="select-field" aria-label="تصفية حسب الدور">
+          <option value="all" ${state.usersRoleFilter === 'all' ? 'selected' : ''}>كل الأدوار</option>
+          <option value="user" ${state.usersRoleFilter === 'user' ? 'selected' : ''}>مستخدم</option>
+          <option value="admin" ${state.usersRoleFilter === 'admin' ? 'selected' : ''}>مشرف</option>
+          <option value="super_admin" ${state.usersRoleFilter === 'super_admin' ? 'selected' : ''}>مشرف أعلى</option>
+        </select>
+        <select id="admin-user-status-filter" class="select-field" aria-label="تصفية حسب الحالة">
+          <option value="all" ${state.usersStatusFilter === 'all' ? 'selected' : ''}>كل الحالات</option>
+          <option value="active" ${state.usersStatusFilter === 'active' ? 'selected' : ''}>نشط</option>
+          <option value="disabled" ${state.usersStatusFilter === 'disabled' ? 'selected' : ''}>معطّل</option>
+        </select>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="adm-toolbar-row">
+        <button type="button" class="acc-cta-plum" id="admin-user-search-btn">تطبيق البحث وتحديث القائمة</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="admin-export-users-btn">تصدير البيانات</button>
+      </div>
+
+      <!-- User Cards -->
       <div class="admin-list-stack">
         ${state.loading && !state.users.length
           ? `<div class="card"><p style="margin:0;color:var(--text-muted);">جاري تحميل قائمة المستخدمين...</p></div>`
           : !state.users.length
             ? `<div class="card"><p style="margin:0;color:var(--text-muted);">لا يوجد مستخدمون مطابقون لنتيجة البحث.</p></div>`
             : state.users.map((u) => {
-              const isSelf = u.id === myId;
-              const canManageTarget = !isSelf && (isSuper || u.role === 'user');
-              const roleBadgeCls = u.role === 'super_admin' ? 'pill-rose' : u.role === 'admin' ? 'pill-plum' : 'pill-gold';
-              const act = u.activity || {};
-              const auth = u.auth || {};
-              return `
-                <article class="admin-item-card" data-user-id="${WIRD.Arabic.escapeHtml(u.id)}">
-                  <div class="admin-item-head">
-                    <div style="min-width:0;flex:1;">
-                      <strong style="display:block;font-size:0.98rem;color:var(--text-primary);">
-                        ${WIRD.Arabic.escapeHtml(u.display_name || 'بدون اسم')}
-                        ${isSelf ? '<span style="font-size:0.76rem;color:var(--color-berry);">(أنت)</span>' : ''}
-                      </strong>
-                      <div style="font-size:0.82rem;color:var(--text-secondary);overflow-wrap:anywhere;" dir="ltr">
-                        ${WIRD.Arabic.escapeHtml(u.email || '')}
+                const isSelf = u.id === myId;
+                const canManageTarget = !isSelf && (isSuper || u.role === 'user');
+                const roleBadgeCls = u.role === 'super_admin' ? 'pill-berry' : u.role === 'admin' ? 'pill-plum' : 'pill-plum';
+                const act = u.activity || {};
+                const auth = u.auth || {};
+                const confirmed = Boolean(auth.emailConfirmedAt);
+                return `
+                  <article class="adm-user-card" data-user-id="${WIRD.Arabic.escapeHtml(u.id)}">
+                    <div class="adm-user-row-top">
+                      <div class="adm-user-avatar" aria-hidden="true">
+                        <span>${WIRD.Arabic.escapeHtml(getInitial(u.display_name, u.email))}</span>
+                        <span class="adm-user-dot ${u.status === 'active' ? '' : 'is-disabled'}"></span>
+                      </div>
+                      <div style="min-width:0;flex:1;">
+                        <strong style="display:block;font-size:0.98rem;font-weight:800;color:var(--text-primary);">
+                          ${WIRD.Arabic.escapeHtml(u.display_name || 'بدون اسم')}
+                          ${isSelf ? '<span style="font-size:0.75rem;color:var(--color-berry);">(أنت)</span>' : ''}
+                        </strong>
+                        <div style="font-size:0.81rem;color:var(--text-secondary);overflow-wrap:anywhere;" dir="ltr">
+                          ${WIRD.Arabic.escapeHtml(u.email || '')}
+                        </div>
+                        <div class="admin-item-meta" style="margin-top:7px;">
+                          <span class="pill ${roleBadgeCls}">${WIRD.Arabic.escapeHtml(WIRD.Auth.getRoleLabel(u.role))}</span>
+                          ${confirmed ? '<span class="pill pill-success">✓ بريد مفعّل</span>' : '<span class="pill pill-gold">بانتظار التأكيد</span>'}
+                          <span class="pill ${u.status === 'active' ? 'pill-success' : 'pill-rose'}">${u.status === 'active' ? 'متصل ونشط' : 'معطّل'}</span>
+                          <span class="pill pill-plum">${auth.provider === 'google' ? 'Google' : 'Email'}</span>
+                        </div>
                       </div>
                     </div>
-                    <div class="admin-item-meta">
-                      <span class="pill ${roleBadgeCls}">${WIRD.Arabic.escapeHtml(WIRD.Auth.getRoleLabel(u.role))}</span>
-                      <span class="pill ${u.status === 'active' ? 'pill-success' : 'pill-rose'}">${u.status === 'active' ? 'نشط' : 'معطّل'}</span>
-                      <span class="pill pill-plum">${auth.provider === 'google' ? 'Google' : 'Email'}</span>
+
+                    <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.7;">
+                      آخر نشاط: ${WIRD.Arabic.escapeHtml(formatDate(auth.lastSignInAt || u.last_seen_at || u.created_at))} •
+                      التسبيح: ${formatNum(act.total_tasbih)} •
+                      صفحات القرآن: ${formatNum(act.total_pages_read)} •
+                      المنصة: ${WIRD.Arabic.escapeHtml(act.platform || 'web')}
+                      ${u.disabled_reason ? `<br><span style="color:var(--color-danger);">سبب التعطيل: ${WIRD.Arabic.escapeHtml(u.disabled_reason)}</span>` : ''}
                     </div>
-                  </div>
-                  <div style="font-size:0.79rem;color:var(--text-muted);line-height:1.7;">
-                    التسجيل: ${WIRD.Arabic.escapeHtml(formatDate(u.created_at))} •
-                    آخر دخول: ${WIRD.Arabic.escapeHtml(formatDate(auth.lastSignInAt || u.last_seen_at))} •
-                    التسبيح: ${formatNum(act.total_tasbih)} •
-                    صفحات القرآن: ${formatNum(act.total_pages_read)} •
-                    المنصة: ${WIRD.Arabic.escapeHtml(act.platform || 'web')}
-                    ${u.disabled_reason ? `<br><span style="color:var(--color-danger);">سبب التعطيل: ${WIRD.Arabic.escapeHtml(u.disabled_reason)}</span>` : ''}
-                  </div>
-                  ${canManageTarget ? `
-                    <div class="admin-item-actions">
-                      ${isSuper ? `
-                        <select class="select-field select-compact" data-role-select="${WIRD.Arabic.escapeHtml(u.id)}" aria-label="تغيير الدور">
-                          <option value="user" ${u.role === 'user' ? 'selected' : ''}>مستخدم</option>
-                          <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مشرف</option>
-                          <option value="super_admin" ${u.role === 'super_admin' ? 'selected' : ''}>مشرف أعلى</option>
-                        </select>
-                        <button type="button" class="btn btn-secondary btn-sm" data-save-role="${WIRD.Arabic.escapeHtml(u.id)}">حفظ الدور</button>
-                      ` : ''}
-                      <button type="button" class="btn btn-secondary btn-sm" data-toggle-status="${WIRD.Arabic.escapeHtml(u.id)}" data-current-status="${WIRD.Arabic.escapeHtml(u.status)}">
-                        ${u.status === 'active' ? 'تعطيل الحساب' : 'تفعيل الحساب'}
-                      </button>
-                      <button type="button" class="btn btn-danger btn-sm" data-delete-user="${WIRD.Arabic.escapeHtml(u.id)}" data-user-email="${WIRD.Arabic.escapeHtml(u.email || '')}">
-                        حذف نهائي
-                      </button>
-                    </div>
-                  ` : ''}
-                </article>
-              `;
-            }).join('')}
+
+                    ${canManageTarget ? `
+                      <div class="admin-item-actions">
+                        ${isSuper ? `
+                          <select class="select-field select-compact" data-role-select="${WIRD.Arabic.escapeHtml(u.id)}" aria-label="تغيير الدور">
+                            <option value="user" ${u.role === 'user' ? 'selected' : ''}>مستخدم</option>
+                            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مشرف</option>
+                            <option value="super_admin" ${u.role === 'super_admin' ? 'selected' : ''}>مشرف أعلى</option>
+                          </select>
+                          <button type="button" class="btn btn-secondary btn-sm" data-save-role="${WIRD.Arabic.escapeHtml(u.id)}">حفظ الدور</button>
+                        ` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" data-toggle-status="${WIRD.Arabic.escapeHtml(u.id)}" data-current-status="${WIRD.Arabic.escapeHtml(u.status)}">
+                          ${u.status === 'active' ? 'تعطيل الحساب' : 'تفعيل الحساب'}
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" data-delete-user="${WIRD.Arabic.escapeHtml(u.id)}" data-user-email="${WIRD.Arabic.escapeHtml(u.email || '')}">
+                          حذف نهائي
+                        </button>
+                      </div>
+                    ` : ''}
+                  </article>
+                `;
+              }).join('')}
       </div>
 
       ${totalPages > 1 ? `
@@ -466,25 +601,57 @@
     else tabHtml = renderSystemTab();
 
     root.innerHTML = `
-      <section class="section-header">
-        <div>
-          <h1 class="section-title">${WIRD.UI.icon('settings')} <span>لوحة الإدارة</span></h1>
-          <p class="section-subtitle">صلاحيتك الحالية: ${WIRD.Arabic.escapeHtml(roleLabel)} — جميع العمليات الحساسة محمية عبر الخادم</p>
+      <!-- Branded Hero Banner -->
+      <section class="adm-hero-card">
+        <svg class="adm-hero-pattern" viewBox="0 0 400 140" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+          <circle cx="40" cy="30" r="65" stroke="#FFFFFF" stroke-width="1"/>
+          <circle cx="40" cy="30" r="42" stroke="#FFFFFF" stroke-width="1"/>
+          <circle cx="345" cy="95" r="78" stroke="#FFFFFF" stroke-width="1"/>
+        </svg>
+        <div class="adm-hero-top">
+          <div>
+            <h1 class="adm-hero-title">
+              ${WIRD.UI.icon('settings')}
+              <span>لوحة الإدارة</span>
+            </h1>
+            <span class="adm-role-pill">${WIRD.Arabic.escapeHtml(roleLabel)}</span>
+          </div>
+          <button type="button" class="adm-refresh-pill" id="admin-refresh-btn" ${offline || state.loading ? 'disabled' : ''}>
+            <span>${state.loading ? 'جاري التحديث...' : 'تحديث'}</span>
+          </button>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" id="admin-refresh-btn" ${offline || state.loading ? 'disabled' : ''}>
-          ${state.loading ? 'جاري التحديث...' : 'تحديث'}
-        </button>
+        <p class="adm-hero-sub">
+          صلاحيتك الحالية: ${WIRD.Arabic.escapeHtml(roleLabel)} — جميع العمليات الحساسة محمية عبر الخادم
+        </p>
       </section>
 
       ${offline ? `<div class="auth-alert is-info">أنت حالياً دون اتصال بالإنترنت؛ تتطلب إدارة المستخدمين والإعلانات اتصالاً نشطاً.</div>` : ''}
-      ${state.error ? `<div class="auth-alert is-error">${WIRD.Arabic.escapeHtml(state.error)}</div>` : ''}
+      ${state.error ? `
+        <div class="adm-alert-card">
+          <div>
+            <strong style="display:block;font-size:0.88rem;color:var(--color-danger);">${WIRD.Arabic.escapeHtml(state.error)}</strong>
+            <span style="font-size:0.78rem;color:var(--text-secondary);">يرجى التحقق من الاتصال وإعادة المحاولة</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="admin-retry-btn">إعادة المحاولة</button>
+        </div>
+      ` : ''}
 
-      <nav class="admin-tabs-bar" aria-label="تبويبات الإدارة">
-        <button type="button" class="admin-tab-btn ${state.tab === 'overview' ? 'is-active' : ''}" data-admin-tab="overview">نظرة عامة</button>
-        <button type="button" class="admin-tab-btn ${state.tab === 'users' ? 'is-active' : ''}" data-admin-tab="users">المستخدمون</button>
-        <button type="button" class="admin-tab-btn ${state.tab === 'announcements' ? 'is-active' : ''}" data-admin-tab="announcements">الإعلانات</button>
-        <button type="button" class="admin-tab-btn ${state.tab === 'feedback' ? 'is-active' : ''}" data-admin-tab="feedback">البلاغات</button>
-        <button type="button" class="admin-tab-btn ${state.tab === 'system' ? 'is-active' : ''}" data-admin-tab="system">النظام والسجل</button>
+      <nav class="adm-tabs-wrap admin-tabs-bar" aria-label="تبويبات الإدارة">
+        <button type="button" class="admin-tab-btn ${state.tab === 'overview' ? 'is-active' : ''}" data-admin-tab="overview">
+          ${WIRD.UI.icon('chart')}<span>نظرة عامة</span>
+        </button>
+        <button type="button" class="admin-tab-btn ${state.tab === 'users' ? 'is-active' : ''}" data-admin-tab="users">
+          ${WIRD.UI.icon('star')}<span>المستخدمون</span>
+        </button>
+        <button type="button" class="admin-tab-btn ${state.tab === 'announcements' ? 'is-active' : ''}" data-admin-tab="announcements">
+          ${WIRD.UI.icon('spark')}<span>الإعلانات</span>
+        </button>
+        <button type="button" class="admin-tab-btn ${state.tab === 'feedback' ? 'is-active' : ''}" data-admin-tab="feedback">
+          ${WIRD.UI.icon('heart')}<span>البلاغات</span>
+        </button>
+        <button type="button" class="admin-tab-btn ${state.tab === 'system' ? 'is-active' : ''}" data-admin-tab="system">
+          ${WIRD.UI.icon('settings')}<span>النظام والسجل</span>
+        </button>
       </nav>
 
       ${tabHtml}
@@ -495,6 +662,8 @@
 
   function bindEvents(root) {
     root.querySelector('#admin-refresh-btn')?.addEventListener('click', () => loadTabData(state.tab));
+    root.querySelector('#admin-retry-btn')?.addEventListener('click', () => loadTabData(state.tab));
+    root.querySelector('#admin-overview-refresh-btn')?.addEventListener('click', () => loadTabData('overview'));
 
     root.querySelectorAll('[data-admin-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -506,17 +675,43 @@
     // Users tab events
     const runSearch = () => {
       state.usersQuery = document.getElementById('admin-user-search')?.value || '';
-      state.usersRoleFilter = document.getElementById('admin-user-role-filter')?.value || 'all';
-      state.usersStatusFilter = document.getElementById('admin-user-status-filter')?.value || 'all';
+      state.usersRoleFilter = document.getElementById('admin-user-role-filter')?.value || state.usersRoleFilter || 'all';
+      state.usersStatusFilter = document.getElementById('admin-user-status-filter')?.value || state.usersStatusFilter || 'all';
       state.usersPage = 1;
       loadTabData('users');
     };
     root.querySelector('#admin-user-search-btn')?.addEventListener('click', runSearch);
+    root.querySelector('#admin-export-users-btn')?.addEventListener('click', exportUsersCsv);
     root.querySelector('#admin-user-search')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runSearch();
     });
     root.querySelector('#admin-user-role-filter')?.addEventListener('change', runSearch);
     root.querySelector('#admin-user-status-filter')?.addEventListener('change', runSearch);
+
+    root.querySelector('#admin-toggle-filters-btn')?.addEventListener('click', () => {
+      state.showAdvancedFilters = !state.showAdvancedFilters;
+      const box = document.getElementById('admin-advanced-filters-box');
+      if (box) box.style.display = state.showAdvancedFilters ? 'grid' : 'none';
+    });
+
+    root.querySelectorAll('[data-quick-filter]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const mode = chip.getAttribute('data-quick-filter');
+        state.usersQuery = document.getElementById('admin-user-search')?.value || '';
+        if (mode === 'all') {
+          state.usersRoleFilter = 'all';
+          state.usersStatusFilter = 'all';
+        } else if (mode === 'super_admin' || mode === 'admin') {
+          state.usersRoleFilter = mode;
+          state.usersStatusFilter = 'all';
+        } else if (mode === 'active' || mode === 'disabled') {
+          state.usersRoleFilter = 'all';
+          state.usersStatusFilter = mode;
+        }
+        state.usersPage = 1;
+        loadTabData('users');
+      });
+    });
 
     root.querySelector('#admin-users-prev')?.addEventListener('click', () => {
       if (state.usersPage > 1) {

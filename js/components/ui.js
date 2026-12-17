@@ -37,13 +37,17 @@
     return ICONS[name] || '';
   }
 
-  function openModal({ title, bodyHtml, actionsHtml = '', onMount = null }) {
+  function openModal({ title, bodyHtml, actionsHtml = '', onMount = null, dialogClass = '' }) {
     const backdrop = document.getElementById('modal-backdrop');
+    const dialogEl = backdrop?.querySelector('.modal-dialog');
     const titleEl = document.getElementById('modal-title');
     const bodyEl = document.getElementById('modal-body');
     const actionsEl = document.getElementById('modal-actions');
     if (!backdrop || !titleEl || !bodyEl || !actionsEl) return;
 
+    if (dialogEl) {
+      dialogEl.className = dialogClass ? `modal-dialog ${dialogClass}` : 'modal-dialog';
+    }
     titleEl.textContent = title || '';
     bodyEl.innerHTML = bodyHtml || '';
     actionsEl.innerHTML = actionsHtml || '';
@@ -58,6 +62,8 @@
   function closeModal() {
     const backdrop = document.getElementById('modal-backdrop');
     if (!backdrop) return;
+    const dialogEl = backdrop.querySelector('.modal-dialog');
+    if (dialogEl) dialogEl.className = 'modal-dialog';
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
   }

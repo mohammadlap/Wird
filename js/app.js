@@ -96,66 +96,152 @@
   }
 
   function openMoreMenuModal() {
+    const isAdmin = Boolean(WIRD.Auth?.isAdmin?.());
+    const sections = [
+      {
+        id: 'daily',
+        title: 'العبادات اليومية',
+        badge: 'الأكثر استخداماً',
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+        items: [
+          { route: 'adhkar', title: 'الأذكار', sub: 'أذكار الصباح والمساء', icon: 'spark', tone: 'gold' },
+          { route: 'quran', title: 'القرآن الكريم', sub: 'قراءة واستماع', icon: 'book', tone: 'plum' },
+          { route: 'duas', title: 'الأدعية', sub: 'أدعية مأثورة', icon: 'heart', tone: 'rose' },
+          { route: 'tasbih', title: 'المسبحة', sub: 'عداد التسبيح', icon: 'tasbihBeads', tone: 'rose' },
+          { route: 'qibla', title: 'القبلة', sub: 'تحديد الاتجاه', icon: 'target', tone: 'gold' },
+          { route: 'prayer', title: 'مواقيت الصلاة', sub: 'تنبيهات الأذان', icon: 'sun', tone: 'plum' },
+          { route: 'quran-journey', title: 'رحلتي مع القرآن', sub: 'حفظ ومراجعة', icon: 'award', tone: 'gold' },
+          { route: 'tracker', title: 'متابعة العبادات', sub: 'تنظيم يومك', icon: 'check', tone: 'mint' }
+        ]
+      },
+      {
+        id: 'knowledge',
+        title: 'القرآن والعلم الشرعي',
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+        items: [
+          { route: 'seerah', title: 'السيرة النبوية', sub: 'محطات السيرة', icon: 'star', tone: 'gold' },
+          { route: 'names', title: 'أسماء الله الحسنى', sub: 'معانٍ وتدبر', icon: 'spark', tone: 'gold' },
+          { route: 'hadith', title: 'الأحاديث النبوية', sub: 'متون صحيحة', icon: 'book', tone: 'plum' },
+          { route: 'library', title: 'المكتبة الإسلامية', sub: 'كتب ومقالات', icon: 'book', tone: 'plum' },
+          { route: 'quiz', title: 'اختبر معلوماتك', sub: 'تحديات شرعية', icon: 'award', tone: 'gold' }
+        ]
+      },
+      {
+        id: 'occasions',
+        title: 'المناسبات والأعمال',
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        items: [
+          { route: 'fasting', title: 'الصيام', sub: 'نوافل وأيام بيض', icon: 'moon', tone: 'gold' },
+          { route: 'calendar', title: 'التقويم الهجري', sub: 'التاريخ والمناسبات', icon: 'moon', tone: 'plum' },
+          { route: 'friday', title: 'تذكير الجمعة', sub: 'سنن الجمعة', icon: 'sun', tone: 'gold' },
+          { route: 'charity', title: 'الصدقة والخير', sub: 'أبواب الخير', icon: 'heartFilled', tone: 'rose' },
+          { route: 'zakat', title: 'الزكاة', sub: 'حساب الزكاة', icon: 'award', tone: 'mint' }
+        ]
+      },
+      {
+        id: 'tools',
+        title: 'التفضيلات والأدوات',
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+        items: [
+          ...(isAdmin ? [{ route: 'admin', title: 'لوحة الإدارة', sub: 'إدارة المنصة', icon: 'settings', tone: 'gold' }] : []),
+          { route: 'account', title: 'الحساب الشخصي', sub: 'الملف والمزامنة', icon: 'star', tone: 'rose' },
+          { route: 'favorites', title: 'المفضلة', sub: 'المحفوظات', icon: 'heartFilled', tone: 'rose' },
+          { route: 'stats', title: 'الإحصائيات', sub: 'تتبع الإنجاز', icon: 'chart', tone: 'plum' },
+          { route: 'settings', title: 'الإعدادات', sub: 'تخصيص التطبيق', icon: 'settings', tone: 'gold' },
+          { route: 'search', title: 'البحث الشامل', sub: 'ابحث في المحتوى', icon: 'search', tone: 'plum' }
+        ]
+      }
+    ];
+
+    const totalItemsCount = sections.reduce((sum, sec) => sum + sec.items.length, 0);
+
     WIRD.UI.openModal({
       title: 'أقسام منصة وِرد',
+      dialogClass: 'modal-dialog--more-sheet',
       bodyHtml: `
-        <div class="more-section-group">
-          <h3 class="more-section-heading">العبادات اليومية</h3>
-          <div class="more-menu-grid-3">
-            <button type="button" class="more-menu-tile" data-more-route="quran">${WIRD.UI.icon('book')}<span>القرآن الكريم</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="tasbih">${WIRD.UI.icon('tasbihBeads')}<span>المسبحة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="adhkar">${WIRD.UI.icon('spark')}<span>الأذكار</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="duas">${WIRD.UI.icon('heart')}<span>الأدعية</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="prayer">${WIRD.UI.icon('sun')}<span>مواقيت الصلاة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="qibla">${WIRD.UI.icon('target')}<span>القبلة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="tracker">${WIRD.UI.icon('check')}<span>متابعة العبادات</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="quran-journey">${WIRD.UI.icon('award')}<span>رحلتي مع القرآن</span></button>
+        <div class="wird-sheet-hero">
+          <svg class="wird-sheet-pattern" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+            <circle cx="340" cy="20" r="78" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1.2"/>
+            <circle cx="340" cy="20" r="52" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.2"/>
+            <circle cx="65" cy="30" r="64" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.2"/>
+            <path d="M0 92 Q200 126 400 92 L400 120 L0 120 Z" fill="var(--sheet-bg, var(--bg-surface))"/>
+            <path d="M0 92 Q200 126 400 92" stroke="#E0B879" stroke-width="2" stroke-opacity="0.85" fill="none"/>
+          </svg>
+          <button type="button" class="wird-sheet-close-x" id="more-sheet-close-x" aria-label="إغلاق">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <div class="wird-sheet-hero-text">
+            <h2>أقسام منصة وِرد</h2>
+            <span class="wird-sheet-count-pill">${WIRD.Arabic.formatNumber(totalItemsCount)} قسماً وعبادة</span>
+          </div>
+          <div class="wird-sheet-rosette" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5l2.6 4.7 5.3-.5-1.9 5 3.8 3.8-4.7 2.6.5 5.3-5-1.9-3.8 3.8-2.6-4.7-5.3.5 1.9-5-3.8-3.8 4.7-2.6-.5-5.3 5 1.9z"/></svg>
           </div>
         </div>
 
-        <div class="more-section-group">
-          <h3 class="more-section-heading">القرآن والعلم الشرعي</h3>
-          <div class="more-menu-grid-3">
-            <button type="button" class="more-menu-tile" data-more-route="hadith">${WIRD.UI.icon('book')}<span>الأحاديث النبوية</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="names">${WIRD.UI.icon('spark')}<span>أسماء الله الحسنى</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="seerah">${WIRD.UI.icon('star')}<span>السيرة النبوية</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="library">${WIRD.UI.icon('book')}<span>المكتبة الإسلامية</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="quiz">${WIRD.UI.icon('award')}<span>اختبر معلوماتك</span></button>
+        <div class="wird-sheet-content">
+          <div class="wird-sheet-search-wrap">
+            <span class="wird-sheet-search-icon" aria-hidden="true">${WIRD.UI.icon('search')}</span>
+            <input type="search" id="more-sheet-search" class="wird-sheet-search-input" placeholder="ابحث عن قسم أو عبادة..." />
           </div>
-        </div>
 
-        <div class="more-section-group">
-          <h3 class="more-section-heading">المناسبات والأعمال</h3>
-          <div class="more-menu-grid-3">
-            <button type="button" class="more-menu-tile" data-more-route="friday">${WIRD.UI.icon('sun')}<span>تذكير الجمعة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="calendar">${WIRD.UI.icon('moon')}<span>التقويم الهجري</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="fasting">${WIRD.UI.icon('moon')}<span>الصيام</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="zakat">${WIRD.UI.icon('award')}<span>الزكاة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="charity">${WIRD.UI.icon('heartFilled')}<span>الصدقة والخير</span></button>
-          </div>
-        </div>
-
-        <div class="more-section-group" style="margin-bottom:0;">
-          <h3 class="more-section-heading">التفضيلات والأدوات</h3>
-          <div class="more-menu-grid-3">
-            <button type="button" class="more-menu-tile" data-more-route="account">${WIRD.UI.icon('star')}<span>الحساب الشخصي</span></button>
-            ${WIRD.Auth?.isAdmin?.() ? `<button type="button" class="more-menu-tile" data-more-route="admin">${WIRD.UI.icon('settings')}<span>لوحة الإدارة</span></button>` : ''}
-            <button type="button" class="more-menu-tile" data-more-route="stats">${WIRD.UI.icon('chart')}<span>الإحصائيات</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="favorites">${WIRD.UI.icon('heartFilled')}<span>المفضلة</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="search">${WIRD.UI.icon('search')}<span>البحث الشامل</span></button>
-            <button type="button" class="more-menu-tile" data-more-route="settings">${WIRD.UI.icon('settings')}<span>الإعدادات</span></button>
+          <div id="more-sheet-sections">
+            ${sections.map((sec) => `
+              <div class="wird-sheet-section" data-sheet-section="${sec.id}">
+                <div class="wird-sheet-section-head">
+                  <div class="wird-sheet-section-title">
+                    <span class="wird-sheet-section-ico">${sec.icon}</span>
+                    <h3>${sec.title}</h3>
+                  </div>
+                  ${sec.badge ? `<span class="wird-sheet-badge">${sec.badge}</span>` : ''}
+                </div>
+                <div class="wird-sheet-grid-2">
+                  ${sec.items.map((item) => `
+                    <button type="button" class="wird-sheet-tile" data-more-route="${item.route}" data-search-text="${WIRD.Arabic.escapeHtml(item.title + ' ' + item.sub)}">
+                      <span class="wird-sheet-tile-ico is-${item.tone}">${WIRD.UI.icon(item.icon)}</span>
+                      <span class="wird-sheet-tile-copy">
+                        <strong>${item.title}</strong>
+                        <small>${item.sub}</small>
+                      </span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+            <p class="wird-sheet-empty" id="more-sheet-empty" style="display:none;">لا توجد أقسام مطابقة لبحثك.</p>
           </div>
         </div>
       `,
-      actionsHtml: `<button type="button" class="btn btn-secondary" id="close-more-modal">إغلاق</button>`,
+      actionsHtml: `<button type="button" class="btn btn-primary wird-sheet-footer-close" id="close-more-modal">إغلاق</button>`,
       onMount: () => {
         document.getElementById('close-more-modal')?.addEventListener('click', WIRD.UI.closeModal);
-        document.querySelectorAll('[data-more-route]').forEach((btn) => {
+        document.getElementById('more-sheet-close-x')?.addEventListener('click', WIRD.UI.closeModal);
+
+        document.querySelectorAll('#more-sheet-sections [data-more-route]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const target = btn.getAttribute('data-more-route');
             WIRD.UI.closeModal();
             WIRD.Router.navigate(target);
           });
+        });
+
+        const searchEl = document.getElementById('more-sheet-search');
+        searchEl?.addEventListener('input', () => {
+          const q = String(searchEl.value || '').trim().toLowerCase();
+          let anyVisible = false;
+          document.querySelectorAll('#more-sheet-sections .wird-sheet-section').forEach((secEl) => {
+            let secVisible = 0;
+            secEl.querySelectorAll('.wird-sheet-tile').forEach((tile) => {
+              const hay = (tile.getAttribute('data-search-text') || '').toLowerCase();
+              const match = !q || hay.includes(q);
+              tile.style.display = match ? 'flex' : 'none';
+              if (match) secVisible += 1;
+            });
+            secEl.style.display = secVisible > 0 ? 'block' : 'none';
+            if (secVisible > 0) anyVisible = true;
+          });
+          const emptyEl = document.getElementById('more-sheet-empty');
+          if (emptyEl) emptyEl.style.display = anyVisible ? 'none' : 'block';
         });
       }
     });
