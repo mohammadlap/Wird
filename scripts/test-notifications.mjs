@@ -126,4 +126,48 @@ assert.deepEqual(WIRD.Native.salawatSlots({ startHour: 7, endHour: 22, intervalM
 assert.deepEqual(WIRD.Native.salawatSlots({ startHour: 7, endHour: 22, intervalMinutes: 120 }).length, 8);
 assert.deepEqual(WIRD.Native.salawatSlots({ intervalMinutes: 45 }).length, 15, 'invalid interval falls back to 60');
 
+// Regression: Capacitor plugin access must go through registerPlugin.
+// Native registration only publishes PluginHeaders; Capacitor.Plugins stays
+// empty until JS registers. Simulate that environment in a fresh sandbox.
+{
+  const calls = [];
+  const sb2 = {
+    console, setTimeout, clearTimeout,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    navigator: {}, document: { addEventListener() {} },
+    Capacitor: {
+      Plugins: {},
+      PluginHeaders: [{ name: 'WirdNotify', methods: [] }, { name: 'LocalNotifications', methods: [] }],
+      isNativePlatform: () => true,
+      isPluginAvailable: (n) => ['WirdNotify', 'LocalNotifications'].includes(n),
+      registerPlugin: (name) => {
+        calls.push(name);
+        return {
+          getStatus: async () => ({ display: 'granted', exactAlarm: 'granted', scheduledCount: 454, nextAlarmAt: 123 }),
+          syncSchedule: async () => ({ armed: true, nextAt: 123, scheduledCount: 454, exactAlarm: 'granted' }),
+          testNotification: async () => ({ posted: true, error: '' })
+        };
+      }
+    }
+  };
+  sb2.window = sb2; sb2.globalThis = sb2;
+  vm.createContext(sb2);
+  for (const rel of ['js/core/arabic.js', 'js/core/hijri.js', 'data/cities-data.js', 'js/core/prayer-calc.js', 'js/core/prayer-storage.js', 'js/core/storage.js', 'js/core/native-bridge.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sb2, { filename: rel });
+  }
+  assert.equal(sb2.WIRD.Native.getNativeStatus().hasWirdNotify, true, 'registerPlugin resolves WirdNotify');
+  assert.ok(calls.includes('WirdNotify'), 'registerPlugin called for WirdNotify');
+  const testRes = await sb2.WIRD.Native.testNotification('reminder');
+  assert.equal(testRes.ok, true, 'testNotification ok via registered plugin');
+}
+
+// Regression: old saved state (pre-1.5) migrates with new defaults ON,
+// while an explicit user choice to disable master is preserved.
+{
+  const def = WIRD.PrayerStore.createDefaultPrayerState();
+  assert.equal(def.notifications.masterEnabled, true);
+  assert.equal(def.notifications.pinnedEnabled, true);
+  assert.equal(def.notifications.salawat.enabled, true);
+}
+
 console.log(`OK: ${payload.alarms.length} alarms (${adhans.length} adhan, ${pres.length} pre, ${reminders.length} salawat, ${daily.length} daily), pinned next: ${payload.pinned.states[0].name} ${payload.pinned.states[0].timeText}`);

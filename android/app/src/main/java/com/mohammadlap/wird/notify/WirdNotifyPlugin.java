@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
@@ -47,12 +48,30 @@ public class WirdNotifyPlugin extends Plugin {
         String display;
         if (Build.VERSION.SDK_INT < 33 || NotifyStore.notificationsGranted(ctx)) {
             display = "granted";
+        } else if (!NotifyStore.prefs(ctx).getBoolean(NotifyStore.KEY_PERM_REQUESTED, false)) {
+            // Never asked yet. Capacitor/Android report this like a denial
+            // (rationale=false), which previously made JS skip the prompt.
+            display = "prompt";
+        } else if (getActivity() != null && ActivityCompat.shouldShowRequestPermissionRationale(
+                getActivity(), Manifest.permission.POST_NOTIFICATIONS)) {
+            display = "prompt-with-rationale";
         } else if (state == PermissionState.DENIED) {
             display = "denied";
         } else {
             display = "prompt";
         }
         ret.put("display", display);
+        ret.put("scheduledCount", NotifyStore.scheduledCount(ctx));
+        ret.put("nextAlarmAt", NotifyStore.nextAlarmAt(ctx));
+        ret.put("lastSyncAt", NotifyStore.prefs(ctx).getLong(NotifyStore.KEY_LAST_SYNC_AT, 0));
+        ret.put("lastError", NotifyStore.prefs(ctx).getString(NotifyStore.KEY_LAST_ERROR, ""));
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager)
+                ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            ret.put("notificationsEnabled", nm != null && nm.areNotificationsEnabled());
+        } catch (Exception e) {
+            ret.put("notificationsEnabled", NotifyStore.notificationsGranted(ctx));
+        }
         ret.put("exactAlarm", NotifyStore.exactAlarmsAllowed(ctx) ? "granted" : "denied");
         ret.put("adhanAudioReady", NotifyStore.adhanAudioReady(ctx));
         ret.put("sdk", Build.VERSION.SDK_INT);
@@ -71,7 +90,14 @@ public class WirdNotifyPlugin extends Plugin {
             getStatus(call);
             return;
         }
-        requestPermissionForAlias("notifications", call, "permissionCallback");
+        NotifyStore.prefs(getContext()).edit()
+            .putBoolean(NotifyStore.KEY_PERM_REQUESTED, true).apply();
+        try {
+            requestPermissionForAlias("notifications", call, "permissionCallback");
+        } catch (Exception e) {
+            NotifyStore.recordError(getContext(), "requestPermissions", e);
+            call.reject("requestPermissions failed: " + e.getMessage(), e);
+        }
     }
 
     @PermissionCallback
@@ -134,10 +160,17 @@ public class WirdNotifyPlugin extends Plugin {
             call.reject("Missing config");
             return;
         }
-        NotifyStore.saveConfig(ctx, config.toString());
-        NotifyStore.ensureChannels(ctx);
-        NotifyStore.refreshPinned(ctx);
-        long nextAt = NotifyStore.armNextAlarm(ctx);
+        long nextAt;
+        try {
+            NotifyStore.saveConfig(ctx, config.toString());
+            NotifyStore.ensureChannels(ctx);
+            NotifyStore.refreshPinned(ctx);
+            nextAt = NotifyStore.armNextAlarm(ctx);
+        } catch (Exception e) {
+            NotifyStore.recordError(ctx, "syncSchedule", e);
+            call.reject("syncSchedule failed: " + e.getMessage(), e);
+            return;
+        }
 
         String audioUrl = config.optString("adhanAudioUrl", "");
         if (audioUrl != null && audioUrl.startsWith("https://")) {
@@ -147,6 +180,8 @@ public class WirdNotifyPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("armed", nextAt > 0);
         ret.put("nextAt", nextAt);
+        ret.put("scheduledCount", NotifyStore.scheduledCount(ctx));
+        ret.put("error", NotifyStore.prefs(ctx).getString(NotifyStore.KEY_LAST_ERROR, ""));
         ret.put("exactAlarm", NotifyStore.exactAlarmsAllowed(ctx) ? "granted" : "denied");
         ret.put("adhanAudioReady", NotifyStore.adhanAudioReady(ctx));
         call.resolve(ret);
@@ -197,23 +232,27 @@ public class WirdNotifyPlugin extends Plugin {
         Context ctx = getContext();
         String kind = call.getString("kind", "reminder");
         NotifyStore.ensureChannels(ctx);
+        boolean posted = false;
         if ("adhan".equals(kind)) {
             Intent service = new Intent(ctx, AdhanService.class);
             service.putExtra("title", "وِرد | تجربة الأذان");
             service.putExtra("body", "هكذا سيصلك الأذان عند دخول وقت الصلاة");
             try {
                 ContextCompat.startForegroundService(ctx, service);
+                posted = true;
             } catch (Exception e) {
-                NotifyStore.postNotification(ctx, NotifyStore.TEST_ID, NotifyStore.CH_ADHAN,
+                NotifyStore.recordError(ctx, "testAdhanService", e);
+                posted = NotifyStore.postNotification(ctx, NotifyStore.TEST_ID, NotifyStore.CH_ADHAN,
                     "وِرد | تجربة الأذان", "هكذا سيصلك الأذان عند دخول وقت الصلاة", "prayer", true);
             }
         } else {
-            NotifyStore.postNotification(ctx, NotifyStore.TEST_ID, NotifyStore.CH_REMINDERS,
+            posted = NotifyStore.postNotification(ctx, NotifyStore.TEST_ID, NotifyStore.CH_REMINDERS,
                 "وِرد | اللهم صلِّ على محمد ﷺ",
                 "تجربة إشعار: ألا بذكر الله تطمئن القلوب", "tasbih", false);
         }
         JSObject ret = new JSObject();
-        ret.put("posted", NotifyStore.notificationsGranted(ctx));
+        ret.put("posted", posted);
+        ret.put("error", posted ? "" : NotifyStore.prefs(ctx).getString(NotifyStore.KEY_LAST_ERROR, "permission-denied"));
         call.resolve(ret);
     }
 
@@ -226,9 +265,10 @@ public class WirdNotifyPlugin extends Plugin {
         String route = call.getString("route", "home");
         String channel = "prayer".equals(route) ? NotifyStore.CH_PRAYER : NotifyStore.CH_REMINDERS;
         int id = 7300 + (int) ((System.currentTimeMillis() / 1000) % 500);
-        NotifyStore.postNotification(ctx, id, channel, title, body, route, "prayer".equals(route));
+        boolean posted = NotifyStore.postNotification(ctx, id, channel, title, body, route, "prayer".equals(route));
         JSObject ret = new JSObject();
-        ret.put("posted", NotifyStore.notificationsGranted(ctx));
+        ret.put("posted", posted);
+        ret.put("error", posted ? "" : NotifyStore.prefs(ctx).getString(NotifyStore.KEY_LAST_ERROR, ""));
         call.resolve(ret);
     }
 

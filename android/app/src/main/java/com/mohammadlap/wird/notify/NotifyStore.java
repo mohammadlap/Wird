@@ -48,6 +48,9 @@ public final class NotifyStore {
     private static final String PREFS = "wird_notify";
     private static final String KEY_CONFIG = "config_json";
     private static final String KEY_PENDING_ROUTE = "pending_route";
+    public static final String KEY_LAST_ERROR = "last_error";
+    public static final String KEY_LAST_SYNC_AT = "last_sync_at";
+    public static final String KEY_PERM_REQUESTED = "perm_requested";
 
     private NotifyStore() {}
 
@@ -56,7 +59,47 @@ public final class NotifyStore {
     }
 
     public static void saveConfig(Context ctx, String json) {
-        prefs(ctx).edit().putString(KEY_CONFIG, json).apply();
+        prefs(ctx).edit().putString(KEY_CONFIG, json)
+            .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis()).apply();
+    }
+
+    public static void recordError(Context ctx, String where, Exception e) {
+        try {
+            prefs(ctx).edit().putString(KEY_LAST_ERROR,
+                where + ": " + (e == null ? "unknown" : e.getClass().getSimpleName() + " " + e.getMessage())).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static void clearError(Context ctx) {
+        try { prefs(ctx).edit().remove(KEY_LAST_ERROR).apply(); } catch (Exception ignored) {}
+    }
+
+    public static int scheduledCount(Context ctx) {
+        JSONObject config = loadConfig(ctx);
+        JSONArray alarms = config != null ? config.optJSONArray("alarms") : null;
+        if (alarms == null) return 0;
+        long now = System.currentTimeMillis();
+        int count = 0;
+        for (int i = 0; i < alarms.length(); i++) {
+            JSONObject a = alarms.optJSONObject(i);
+            if (a != null && a.optLong("at", 0) > now) count++;
+        }
+        return count;
+    }
+
+    public static long nextAlarmAt(Context ctx) {
+        JSONObject config = loadConfig(ctx);
+        JSONArray alarms = config != null ? config.optJSONArray("alarms") : null;
+        if (alarms == null) return -1;
+        long now = System.currentTimeMillis();
+        long next = Long.MAX_VALUE;
+        for (int i = 0; i < alarms.length(); i++) {
+            JSONObject a = alarms.optJSONObject(i);
+            if (a == null) continue;
+            long at = a.optLong("at", 0);
+            if (at > now && at < next) next = at;
+        }
+        return next == Long.MAX_VALUE ? -1 : next;
     }
 
     public static JSONObject loadConfig(Context ctx) {
@@ -190,14 +233,20 @@ public final class NotifyStore {
             if (exactAlarmsAllowed(ctx)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pi);
             } else {
-                // Inexact fallback: may be delayed by the system until the
-                // user grants "Alarms & reminders" in settings.
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pi);
+                // setAlarmClock is exact and exempt from SCHEDULE_EXACT_ALARM,
+                // unlike setAndAllowWhileIdle which Android may delay by a lot.
+                AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(
+                    nextAt, openAppIntent(ctx, "prayer", 7101));
+                am.setAlarmClock(info, pi);
             }
-        } catch (SecurityException e) {
+            clearError(ctx);
+        } catch (Exception e) {
+            recordError(ctx, "armNextAlarm", e);
             try {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pi);
-            } catch (Exception ignored) {}
+            } catch (Exception e2) {
+                recordError(ctx, "armNextAlarmFallback", e2);
+            }
         }
         return nextAt;
     }
@@ -231,12 +280,19 @@ public final class NotifyStore {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
     }
 
-    public static void postNotification(Context ctx, int id, String channelId,
+    public static boolean postNotification(Context ctx, int id, String channelId,
                                         String title, String body, String route, boolean highPriority) {
-        if (!notificationsGranted(ctx)) return;
+        if (!notificationsGranted(ctx)) {
+            recordError(ctx, "postNotification", new SecurityException("POST_NOTIFICATIONS not granted"));
+            return false;
+        }
         ensureChannels(ctx);
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
+        if (nm == null) return false;
+        if (!nm.areNotificationsEnabled()) {
+            recordError(ctx, "postNotification", new SecurityException("Notifications disabled for app"));
+            return false;
+        }
         Notification n = baseBuilder(ctx, channelId, route, id)
             .setContentTitle(title)
             .setContentText(body)
@@ -247,7 +303,12 @@ public final class NotifyStore {
             .build();
         try {
             nm.notify(id, n);
-        } catch (Exception ignored) {}
+            clearError(ctx);
+            return true;
+        } catch (Exception e) {
+            recordError(ctx, "postNotification", e);
+            return false;
+        }
     }
 
 
@@ -365,6 +426,7 @@ public final class NotifyStore {
         try {
             nm.notify(PINNED_ID, builder.build());
         } catch (Exception e) {
+            recordError(ctx, "refreshPinnedCustom", e);
             // OEM rejected the custom view: fall back to the standard look.
             try {
                 Notification fallback = baseBuilder(ctx, CH_PINNED, "prayer", PINNED_ID)

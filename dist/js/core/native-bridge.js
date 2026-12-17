@@ -30,6 +30,11 @@
   let cachedExactAlarm = 'prompt';
   let cachedBatteryOptimized = false;
   let cachedAdhanAudioReady = false;
+  let lastSyncError = '';
+  let lastSyncAt = 0;
+  let lastSyncInfo = null;
+  let nativeDiag = {};
+  const pluginCache = {};
   let syncTimer = null;
   let syncPromise = Promise.resolve();
   let initialized = false;
@@ -39,7 +44,29 @@
   }
 
   function getPlugin(name) {
-    return global.Capacitor?.Plugins?.[name] || null;
+    if (pluginCache[name]) return pluginCache[name];
+    const cap = global.Capacitor;
+    if (!cap) return null;
+    let plugin = cap.Plugins?.[name] || null;
+    if (!plugin && typeof cap.registerPlugin === 'function') {
+      // ROOT CAUSE of the total notification failure: Capacitor only puts a
+      // plugin into Capacitor.Plugins after JS calls registerPlugin(name).
+      // Native registration (MainActivity) only publishes PluginHeaders.
+      // This app has no bundler and never called registerPlugin, so
+      // WirdNotify/LocalNotifications/StatusBar/SplashScreen were all
+      // undefined and every call silently no-opped.
+      const header = (cap.PluginHeaders || []).find((h) => h && h.name === name);
+      const available = header || (typeof cap.isPluginAvailable === 'function' && cap.isPluginAvailable(name));
+      if (available) {
+        try { plugin = cap.registerPlugin(name); } catch (e) { lastSyncError = `registerPlugin(${name}): ${e?.message || e}`; }
+      }
+    }
+    if (plugin) pluginCache[name] = plugin;
+    return plugin;
+  }
+
+  function pluginHeaderNames() {
+    return (global.Capacitor?.PluginHeaders || []).map((h) => h?.name).filter(Boolean);
   }
 
   function hasWirdNotify() {
@@ -307,7 +334,8 @@
         cachedExactAlarm = st?.exactAlarm || 'prompt';
         cachedBatteryOptimized = Boolean(st?.batteryOptimized);
         cachedAdhanAudioReady = Boolean(st?.adhanAudioReady);
-      } catch (_) {}
+        nativeDiag = st || {};
+      } catch (e) { lastSyncError = `getStatus: ${e?.message || e}`; }
       return { display: cachedPerm, exactAlarm: cachedExactAlarm };
     }
     const LN = getPlugin('LocalNotifications');
@@ -343,24 +371,40 @@
       exactAlarm: cachedExactAlarm,
       batteryOptimized: cachedBatteryOptimized,
       adhanAudioReady: cachedAdhanAudioReady,
-      hasWirdNotify: hasWirdNotify()
+      hasWirdNotify: hasWirdNotify(),
+      pluginHeaders: pluginHeaderNames(),
+      scheduledCount: Number(nativeDiag.scheduledCount || 0),
+      nextAlarmAt: Number(nativeDiag.nextAlarmAt || 0),
+      notificationsEnabled: nativeDiag.notificationsEnabled !== false,
+      sdk: Number(nativeDiag.sdk || 0),
+      lastSyncAt,
+      lastSyncError: lastSyncError || nativeDiag.lastError || '',
+      lastSyncInfo
     };
   }
+
+  function getLastError() { return lastSyncError || nativeDiag.lastError || ''; }
 
   async function requestPermissions({ promptExactAlarm = false } = {}) {
     if (!isNative()) return 'unsupported';
     const WN = getPlugin('WirdNotify');
     if (WN) {
       try {
-        const st = await WN.requestPermissions();
+        const st = await Promise.race([
+          WN.requestPermissions(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('انتهت مهلة طلب الإذن دون رد من النظام')), 90000))
+        ]);
         cachedPerm = st?.display || 'prompt';
         cachedExactAlarm = st?.exactAlarm || cachedExactAlarm;
+        nativeDiag = st || nativeDiag;
         if (cachedPerm === 'granted') {
+          lastSyncError = '';
           scheduleSync();
           return 'granted';
         }
         return cachedPerm === 'denied' ? 'denied' : 'default';
-      } catch (_) {
+      } catch (e) {
+        lastSyncError = `requestPermissions: ${e?.message || e}`;
         return 'denied';
       }
     }
@@ -407,23 +451,19 @@
   }
 
   async function testNotification(kind = 'reminder') {
-    if (!isNative()) return false;
+    if (!isNative()) return { ok: false, error: 'ليس تطبيق أندرويد' };
     const WN = getPlugin('WirdNotify');
+    if (!WN) return { ok: false, error: `إضافة WirdNotify غير موجودة (headers: ${pluginHeaderNames().join(', ') || 'لا شيء'})` };
     const { display } = await refreshPermissionState();
-    if (display !== 'granted') return false;
-    if (WN) {
-      try {
-        const res = await WN.testNotification({ kind });
-        return Boolean(res?.posted);
-      } catch (_) {
-        return false;
-      }
+    if (display !== 'granted') return { ok: false, error: `إذن الإشعارات غير ممنوح (${display})` };
+    try {
+      const res = await WN.testNotification({ kind });
+      if (res?.posted) return { ok: true, error: '' };
+      return { ok: false, error: res?.error || 'رفض النظام عرض الإشعار دون سبب معلن' };
+    } catch (e) {
+      lastSyncError = `testNotification: ${e?.message || e}`;
+      return { ok: false, error: lastSyncError };
     }
-    return showImmediateNotification({
-      title: kind === 'adhan' ? 'وِرد | تجربة الأذان' : 'وِرد | اللهم صلِّ على محمد ﷺ',
-      body: 'تجربة إشعار من تطبيق وِرد',
-      url: './index.html#prayer'
-    });
   }
 
   /* ------------------------------------------------------------------ */
@@ -439,9 +479,23 @@
         const res = await WN.syncSchedule({ config: payload });
         if (res?.exactAlarm) cachedExactAlarm = res.exactAlarm;
         cachedAdhanAudioReady = Boolean(res?.adhanAudioReady);
-      } catch (_) {}
+        lastSyncAt = Date.now();
+        lastSyncError = res?.error || '';
+        lastSyncInfo = {
+          alarms: payload.alarms.length,
+          pinnedStates: payload.pinned.states.length,
+          armed: Boolean(res?.armed),
+          nextAt: Number(res?.nextAt || 0),
+          scheduledCount: Number(res?.scheduledCount || 0)
+        };
+        nativeDiag = { ...nativeDiag, scheduledCount: lastSyncInfo.scheduledCount, nextAlarmAt: lastSyncInfo.nextAt };
+      } catch (e) {
+        lastSyncAt = Date.now();
+        lastSyncError = `syncSchedule: ${e?.message || e}`;
+      }
       return;
     }
+    lastSyncError = `إضافة WirdNotify غير موجودة (headers: ${pluginHeaderNames().join(', ') || 'لا شيء'})`;
     // Legacy fallback for older APK builds without the WirdNotify plugin.
     const LN = getPlugin('LocalNotifications');
     if (!LN) return;
@@ -551,19 +605,20 @@
     }
 
     const { display } = await refreshPermissionState();
-    if (display === 'granted') {
-      scheduleSync();
-    } else if (display === 'prompt') {
+    // Always hand the schedule to native code, even before permission is
+    // granted, so alarms/pinned exist the moment the user allows it.
+    scheduleSync();
+    if (display === 'prompt' || display === 'prompt-with-rationale') {
       // Root-cause fix: master notifications default to ON, but the OS
       // permission was never requested unless the user found a toggle.
       // Ask once, shortly after first launch.
       let asked = false;
-      try { asked = global.localStorage.getItem('wird_notif_prompted') === '1'; } catch (_) {}
+      try { asked = global.localStorage.getItem('wird_notif_prompted_v2') === '1'; } catch (_) {}
       const pState = WIRD.PrayerStore?.getPrayerState?.();
       if (!asked && pState?.notifications?.masterEnabled) {
         setTimeout(async () => {
-          try { global.localStorage.setItem('wird_notif_prompted', '1'); } catch (_) {}
           const perm = await requestPermissions();
+          try { global.localStorage.setItem('wird_notif_prompted_v2', '1'); } catch (_) {}
           if (perm === 'granted') scheduleSync();
           if (['prayer', 'settings', 'friday'].includes(WIRD.Router?.getCurrentRoute?.())) {
             WIRD.Router.renderCurrent();
@@ -605,6 +660,8 @@
     getPermissionStatus,
     getExactAlarmStatus,
     getNativeStatus,
+    getLastError,
+    pluginHeaderNames,
     requestPermissions,
     openAppSettings,
     openExactAlarmSettings,

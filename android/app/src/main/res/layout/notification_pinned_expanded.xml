@@ -29,10 +29,12 @@
             android:textColor="#FFFFFF"
             android:textSize="11sp" />
 
-        <Space
+        <!-- LinearLayout spacer: android.widget.Space is NOT a RemoteViews-allowed view and can break inflation in SystemUI -->
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_weight="1"
+            android:orientation="horizontal" />
 
         <LinearLayout
             android:layout_width="wrap_content"

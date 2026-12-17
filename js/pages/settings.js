@@ -7,6 +7,26 @@
 
   const WIRD = (global.WIRD = global.WIRD || {});
   WIRD.Pages = WIRD.Pages || {};
+  const APP_VERSION = '1.5.2';
+
+  function notifDiagHtml() {
+    const native = WIRD.Native?.isNative?.();
+    if (!native) {
+      return `<div style="margin-top:10px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;font-size:0.78rem;color:var(--text-muted);line-height:1.9;">
+        تشخيص الإشعارات: هذا التشغيل ليس تطبيق أندرويد (متصفح/PWA)، فإشعارات الأذان والمثبت لا تعمل هنا. افتح تطبيق وِرد المثبت على الهاتف. إصدار التطبيق: ${APP_VERSION}
+      </div>`;
+    }
+    const st = WIRD.Native.getNativeStatus ? WIRD.Native.getNativeStatus() : {};
+    const fmt = (ms) => ms > 0 ? new Date(ms).toLocaleString('ar-SY') : 'لا يوجد';
+    const yn = (v) => v ? 'نعم ✓' : 'لا ✗';
+    return `<div id="notif-diag-box" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;font-size:0.78rem;color:var(--text-muted);line-height:1.9;">
+      <strong style="color:var(--text);">تشخيص الإشعارات</strong> — إصدار التطبيق: ${APP_VERSION}<br>
+      إضافة الإشعارات الأصلية: ${yn(st.hasWirdNotify)} • إذن الإشعارات: ${WIRD.Arabic.escapeHtml(st.display || '؟')} • إشعارات الهاتف مفعلة: ${yn(st.notificationsEnabled)}<br>
+      المنبهات الدقيقة: ${WIRD.Arabic.escapeHtml(st.exactAlarm || '؟')} • تحسين البطارية يعيق التطبيق: ${yn(st.batteryOptimized)} • صوت الأذان جاهز: ${yn(st.adhanAudioReady)}<br>
+      منبهات مجدولة: ${Number(st.scheduledCount || 0)} • المنبه التالي: ${fmt(Number(st.nextAlarmAt || 0))} • آخر مزامنة: ${fmt(Number(st.lastSyncAt || 0))}
+      ${st.lastSyncError ? `<br><span style="color:#c0392b;">آخر خطأ: ${WIRD.Arabic.escapeHtml(st.lastSyncError)}</span>` : ''}
+    </div>`;
+  }
 
   function render() {
     const root = document.getElementById('page-settings');
@@ -104,12 +124,14 @@
           const nStatus = native && WIRD.Native.getNativeStatus ? WIRD.Native.getNativeStatus() : null;
           return `
           <section class="card" id="settings-notifications-card">
-            <h3 style="margin:0 0 4px;font-size:1rem;">الإشعارات والأذان</h3>
+            <h3 style="margin:0 0 4px;font-size:1rem;">الإشعارات والأذان <span style="font-size:0.72rem;color:var(--text-muted);">إصدار ${APP_VERSION}</span></h3>
             <p style="margin:0 0 12px;font-size:0.8rem;color:var(--text-muted);">
               ${native
                 ? 'تصلك الإشعارات من نظام أندرويد حتى عند إغلاق التطبيق، وتُجدوَل مواقيت أسبوعين مقدماً وتتجدد عند فتح التطبيق.'
                 : 'في المتصفح تصل التذكيرات أثناء فتح التطبيق؛ الإشعارات الكاملة مع الأذان والإشعار المثبت تعمل في تطبيق أندرويد.'}
             </p>
+            ${notifDiagHtml()}
+            <div style="height:12px;"></div>
             <div class="settings-list">
               <div class="setting-row">
                 <div class="setting-info">
@@ -345,8 +367,9 @@
       const perm = await WIRD.Reminders.requestNotificationPermission();
       if (perm !== 'granted') { WIRD.Reminders.notifyPermissionStatus(perm); render(); return; }
       if (WIRD.Native?.isNative?.()) {
-        const ok = await WIRD.Native.testNotification('reminder');
-        WIRD.Notify.toast(ok ? 'أُرسل إشعار تجريبي، اسحب شريط الإشعارات لرؤيته' : 'تعذر إرسال الإشعار التجريبي', ok ? 'success' : 'warning');
+        const res = await WIRD.Native.testNotification('reminder');
+        const ok = res === true || res?.ok;
+        WIRD.Notify.toast(ok ? 'أُرسل إشعار تجريبي، اسحب شريط الإشعارات لرؤيته' : `تعذر إرسال الإشعار التجريبي: ${res?.error || 'سبب غير معروف'}`, ok ? 'success' : 'warning', 6000);
       } else {
         await WIRD.Notify.showSystemNotification({
           title: 'وِرد | اللهم صلِّ على محمد ﷺ',
@@ -362,13 +385,27 @@
       if (perm !== 'granted') { WIRD.Reminders.notifyPermissionStatus(perm); render(); return; }
       if (WIRD.Native?.isNative?.()) {
         WIRD.Native.scheduleSync?.();
-        const ok = await WIRD.Native.testNotification('adhan');
-        WIRD.Notify.toast(ok ? 'بدأت تجربة الأذان، ويمكنك إيقافه من الإشعار' : 'تعذر بدء تجربة الأذان', ok ? 'success' : 'warning');
+        const res = await WIRD.Native.testNotification('adhan');
+        const ok = res === true || res?.ok;
+        WIRD.Notify.toast(ok ? 'بدأت تجربة الأذان، ويمكنك إيقافه من الإشعار' : `تعذر بدء تجربة الأذان: ${res?.error || 'سبب غير معروف'}`, ok ? 'success' : 'warning', 6000);
       } else {
         await WIRD.AdhanPlayer.playAdhan(null, 'تجربة الأذان');
       }
     });
-    root.querySelector('#notif-perm-btn')?.addEventListener('click', ensurePermThenRender);
+    root.querySelector('#notif-perm-btn')?.addEventListener('click', async () => {
+      const perm = await ensurePermThenRender();
+      if (perm === 'denied') {
+        WIRD.Notify.toast('الإذن مرفوض من الهاتف، سأفتح إعدادات إشعارات وِرد لتفعيله يدوياً', 'warning', 5000);
+        await WIRD.Native?.openAppSettings?.();
+      }
+    });
+    // Refresh live diagnostics once native status returns.
+    if (WIRD.Native?.isNative?.() && WIRD.Native.refreshPermissionState) {
+      WIRD.Native.refreshPermissionState().then(() => {
+        const box = root.querySelector('#notif-diag-box');
+        if (box) box.outerHTML = notifDiagHtml();
+      }).catch(() => {});
+    }
     root.querySelector('#notif-exact-btn')?.addEventListener('click', async () => {
       await WIRD.Native?.openExactAlarmSettings?.();
       WIRD.Notify.toast('فعّل «السماح بضبط المنبهات والتذكيرات» لوِرد ثم عد إلى التطبيق', 'default', 4200);
