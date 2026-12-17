@@ -26,6 +26,14 @@
         preMinutes: 10, // 0 | 5 | 10 | 15
         vibration: true,
         soundMode: 'adhan', // 'adhan' | 'chime' | 'silent'
+        pinnedEnabled: true, // إشعار مثبت بالصلاة القادمة والوقت المتبقي
+        salawat: {
+          enabled: true, // تذكيرات الصلاة على النبي ﷺ وذكر الله
+          intervalMinutes: 60, // 30 | 60 | 120
+          startHour: 7,
+          endHour: 22,
+          lastFiredSlot: null
+        },
         prayers: {
           fajr: { notify: true, adhan: true },
           dhuhr: { notify: true, adhan: true },

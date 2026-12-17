@@ -297,6 +297,28 @@
             </label>
           </div>
 
+          <div class="setting-row">
+            <div class="setting-info">
+              <h4>إشعار مثبت بالصلاة القادمة</h4>
+              <p>يبقى في شريط إشعارات الهاتف يعرض الصلاة القادمة والوقت المتبقي لها</p>
+            </div>
+            <label class="switch" aria-label="تفعيل الإشعار المثبت">
+              <input type="checkbox" id="p-pinned-notif" ${notif.pinnedEnabled !== false ? 'checked' : ''} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <h4>تذكيرات الصلاة على النبي ﷺ وذكر الله</h4>
+              <p>إشعارات دورية كل ${notif.salawat?.intervalMinutes || 60} دقيقة نهاراً، وتُضبط فترتها من الإعدادات</p>
+            </div>
+            <label class="switch" aria-label="تفعيل تذكيرات الذكر">
+              <input type="checkbox" id="p-salawat-notif" ${notif.salawat?.enabled ? 'checked' : ''} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:4px;">
             <div class="input-group">
               <label class="input-label" for="p-pre-mins">التنبيه قبل دخول الصلاة</label>
@@ -342,8 +364,9 @@
           <ul style="margin:4px 0 0;padding-right:18px;color:var(--text-secondary);">
             <li>تُحسب المواقيت محلياً وفق المعادلات الفلكية لإحداثيات المدينة المختارة والمنطقة الزمنية (<code>${WIRD.Arabic.escapeHtml(country.timezone)}</code>) دون أي اتصال بالإنترنت.</li>
             ${WIRD.Native?.isNative?.()
-              ? `<li>يعمل التطبيق بصفته تطبيق أندرويد رسمياً؛ وتُجدوَل تنبيهات الصلوات الخمس والتنبيه المسبق عبر منبّهات النظام لتصلك حتى عند إغلاق التطبيق أو قفل الشاشة.</li>
-                 <li>عند دخول الوقت وأنت داخل التطبيق يعمل الأذان الصوتي الكامل، وعند إغلاق التطبيق تصل الإشعارات عبر نظام التنبيهات في أندرويد.</li>`
+              ? `<li>يعمل التطبيق بصفته تطبيق أندرويد رسمياً؛ وتُجدوَل مواقيت أسبوعين مقدماً بمنبّهات دقيقة لتصلك حتى عند إغلاق التطبيق أو قفل الشاشة، وتتجدد عند فتح التطبيق وإعادة تشغيل الهاتف.</li>
+                 <li>عند دخول الوقت يُشغَّل الأذان الكامل بصوت المؤذن المختار حتى والتطبيق مغلق، مع زر إيقاف في الإشعار. ويبقى الإشعار المثبت يعرض الصلاة القادمة والعدّاد المتبقي.</li>
+                 <li>إن تأخر الأذان على هاتفك فغالباً السبب إذن «المنبهات والتذكيرات» أو تحسين البطارية؛ تجد أزرار إصلاحهما في الإعدادات ← الإشعارات والأذان.</li>`
               : `<li>أثناء فتح التطبيق أو إبقاء نافذة PWA نشطة، تُرسل تنبيهات الدخول والتنبيه المسبق وتُشغّل التلاوة/الأذان تلقائياً.</li>
                  <li>عند إغلاق التطبيق نهائياً، لا تسمح متصفحات الويب (Android/iOS/Desktop) لملفات JavaScript بتشغيل الأذان الصوتي الكامل تلقائياً في الخلفية لأسباب تتعلق بسياسات النظام، بينما يظل <code>Service Worker</code> جاهزاً لاستقبال إشعارات <strong>Web Push</strong> عند ربط خادم إشعارات مخصص مستقبلاً أو عبر تطبيق Android أصلي.</li>`}
           </ul>
@@ -474,6 +497,22 @@
       } else {
         WIRD.Reminders.notifyPermissionStatus(perm, 'تم تفعيل التنبيهات داخل التطبيق', 'تم تفعيل إشعارات الصلاة والنظام بنجاح');
       }
+      render();
+    });
+
+    root.querySelector('#p-pinned-notif')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => { s.notifications.pinnedEnabled = enabled; });
+      if (enabled) await WIRD.Reminders.requestNotificationPermission();
+      WIRD.Native?.scheduleSync?.();
+      render();
+    });
+
+    root.querySelector('#p-salawat-notif')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => { s.notifications.salawat.enabled = enabled; });
+      if (enabled) await WIRD.Reminders.requestNotificationPermission();
+      WIRD.Native?.scheduleSync?.();
       render();
     });
 

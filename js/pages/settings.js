@@ -99,6 +99,88 @@
           </section>
         ` : ''}
 
+        <!-- Notifications & Adhan -->
+        ${pState ? (() => {
+          const notif = pState.notifications || {};
+          const salawat = notif.salawat || {};
+          const native = WIRD.Native?.isNative?.();
+          const nStatus = native && WIRD.Native.getNativeStatus ? WIRD.Native.getNativeStatus() : null;
+          return `
+          <section class="card" id="settings-notifications-card">
+            <h3 style="margin:0 0 4px;font-size:1rem;">الإشعارات والأذان</h3>
+            <p style="margin:0 0 12px;font-size:0.8rem;color:var(--text-muted);">
+              ${native
+                ? 'تصلك الإشعارات من نظام أندرويد حتى عند إغلاق التطبيق، وتُجدوَل مواقيت أسبوعين مقدماً وتتجدد عند فتح التطبيق.'
+                : 'في المتصفح تصل التذكيرات أثناء فتح التطبيق؛ الإشعارات الكاملة مع الأذان والإشعار المثبت تعمل في تطبيق أندرويد.'}
+            </p>
+            <div class="settings-list">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>إشعارات الأذان عند كل صلاة</h4>
+                  <p>إشعار عند دخول وقت كل صلاة من الصلوات الخمس${Number(notif.preMinutes) > 0 ? ` وتنبيه قبلها بـ ${notif.preMinutes} دقائق` : ''}</p>
+                </div>
+                <label class="switch" aria-label="تفعيل إشعارات الأذان">
+                  <input type="checkbox" id="notif-master" ${notif.masterEnabled ? 'checked' : ''} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>صوت الأذان الكامل</h4>
+                  <p>${native ? 'يُشغَّل الأذان بصوت المؤذن المختار عند دخول الوقت، مع زر إيقاف في الإشعار' : 'يُشغَّل الأذان داخل التطبيق عند دخول الوقت'}</p>
+                </div>
+                <label class="switch" aria-label="تفعيل صوت الأذان">
+                  <input type="checkbox" id="notif-adhan-sound" ${notif.soundMode === 'adhan' ? 'checked' : ''} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>إشعار مثبت بالصلاة القادمة</h4>
+                  <p>يبقى في شريط الإشعارات يعرض الصلاة القادمة وعدّاد الوقت المتبقي لها دون صوت</p>
+                </div>
+                <label class="switch" aria-label="تفعيل الإشعار المثبت">
+                  <input type="checkbox" id="notif-pinned" ${notif.pinnedEnabled !== false ? 'checked' : ''} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>تذكيرات الصلاة على النبي ﷺ وذكر الله</h4>
+                  <p>إشعارات دورية بعبارات متنوعة بين الساعة ${salawat.startHour ?? 7} صباحاً و${salawat.endHour ?? 22} مساءً، وتتوقف ليلاً</p>
+                </div>
+                <label class="switch" aria-label="تفعيل تذكيرات الصلاة على النبي">
+                  <input type="checkbox" id="notif-salawat" ${salawat.enabled ? 'checked' : ''} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="notif-salawat-interval">كل كم تصل تذكيرات الذكر؟</label>
+                <select id="notif-salawat-interval" class="select-field">
+                  <option value="30" ${Number(salawat.intervalMinutes) === 30 ? 'selected' : ''}>كل 30 دقيقة</option>
+                  <option value="60" ${Number(salawat.intervalMinutes || 60) === 60 ? 'selected' : ''}>كل ساعة</option>
+                  <option value="120" ${Number(salawat.intervalMinutes) === 120 ? 'selected' : ''}>كل ساعتين</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" id="notif-test-btn">تجربة إشعار</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="notif-test-adhan-btn">تجربة الأذان</button>
+              </div>
+            </div>
+            <div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted);">${WIRD.Arabic.escapeHtml(notifDiag.hint)}</div>
+            ${native ? `
+            <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">
+              <button type="button" class="btn btn-primary btn-sm" id="notif-perm-btn">تفعيل إذن الإشعارات</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="notif-exact-btn">إذن المنبهات الدقيقة${nStatus && nStatus.exactAlarm === 'granted' ? ' ✓' : ''}</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="notif-battery-btn">استثناء من تحسين البطارية</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="notif-app-settings-btn">إعدادات إشعارات الهاتف</button>
+            </div>` : ''}
+          </section>`;
+        })() : ''}
+
         <!-- Daily Goals -->
         <section class="card">
           <h3 style="margin:0 0 12px;font-size:1rem;">الأهداف اليومية</h3>
@@ -220,6 +302,86 @@
     root.querySelector('#settings-open-friday-btn')?.addEventListener('click', () => WIRD.Router.navigate('friday'));
     root.querySelector('#settings-change-city-btn')?.addEventListener('click', () => WIRD.Pages.Prayer.openCitySelectorModal());
     root.querySelector('#settings-test-prayer-notif')?.addEventListener('click', () => WIRD.AdhanPlayer.testAlertPreview());
+
+    // Notifications & adhan card
+    const ensurePermThenRender = async () => {
+      const perm = await WIRD.Reminders.requestNotificationPermission();
+      WIRD.Native?.scheduleSync?.();
+      if (perm !== 'granted') WIRD.Reminders.notifyPermissionStatus(perm);
+      render();
+      return perm;
+    };
+    root.querySelector('#notif-master')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => { s.notifications.masterEnabled = enabled; });
+      if (enabled) await ensurePermThenRender();
+      else { WIRD.Notify.toast('تم إيقاف إشعارات الأذان'); render(); }
+    });
+    root.querySelector('#notif-adhan-sound')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.soundMode = enabled ? 'adhan' : 'chime';
+      });
+      WIRD.Notify.toast(enabled ? 'سيُشغَّل الأذان الكامل عند دخول الوقت' : 'سيُشغَّل تنبيه صوتي هادئ بدل الأذان الكامل', 'success');
+      if (enabled) await ensurePermThenRender(); else render();
+    });
+    root.querySelector('#notif-pinned')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => { s.notifications.pinnedEnabled = enabled; });
+      if (enabled) await ensurePermThenRender();
+      else { WIRD.Notify.toast('تم إخفاء الإشعار المثبت'); render(); }
+    });
+    root.querySelector('#notif-salawat')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => { s.notifications.salawat.enabled = enabled; });
+      if (enabled) await ensurePermThenRender();
+      else { WIRD.Notify.toast('تم إيقاف تذكيرات الصلاة على النبي والذكر'); render(); }
+    });
+    root.querySelector('#notif-salawat-interval')?.addEventListener('change', (e) => {
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.salawat.intervalMinutes = Number(e.target.value);
+      });
+      WIRD.Notify.toast('تم حفظ فترة تذكيرات الذكر', 'success');
+    });
+    root.querySelector('#notif-test-btn')?.addEventListener('click', async () => {
+      const perm = await WIRD.Reminders.requestNotificationPermission();
+      if (perm !== 'granted') { WIRD.Reminders.notifyPermissionStatus(perm); render(); return; }
+      if (WIRD.Native?.isNative?.()) {
+        const ok = await WIRD.Native.testNotification('reminder');
+        WIRD.Notify.toast(ok ? 'أُرسل إشعار تجريبي، اسحب شريط الإشعارات لرؤيته' : 'تعذر إرسال الإشعار التجريبي', ok ? 'success' : 'warning');
+      } else {
+        await WIRD.Notify.showSystemNotification({
+          title: 'وِرد | اللهم صلِّ على محمد ﷺ',
+          body: 'تجربة إشعار: ألا بذكر الله تطمئن القلوب',
+          tag: 'wird_test',
+          url: './index.html#tasbih'
+        });
+      }
+      render();
+    });
+    root.querySelector('#notif-test-adhan-btn')?.addEventListener('click', async () => {
+      const perm = await WIRD.Reminders.requestNotificationPermission();
+      if (perm !== 'granted') { WIRD.Reminders.notifyPermissionStatus(perm); render(); return; }
+      if (WIRD.Native?.isNative?.()) {
+        WIRD.Native.scheduleSync?.();
+        const ok = await WIRD.Native.testNotification('adhan');
+        WIRD.Notify.toast(ok ? 'بدأت تجربة الأذان، ويمكنك إيقافه من الإشعار' : 'تعذر بدء تجربة الأذان', ok ? 'success' : 'warning');
+      } else {
+        await WIRD.AdhanPlayer.playAdhan(null, 'تجربة الأذان');
+      }
+    });
+    root.querySelector('#notif-perm-btn')?.addEventListener('click', ensurePermThenRender);
+    root.querySelector('#notif-exact-btn')?.addEventListener('click', async () => {
+      await WIRD.Native?.openExactAlarmSettings?.();
+      WIRD.Notify.toast('فعّل «السماح بضبط المنبهات والتذكيرات» لوِرد ثم عد إلى التطبيق', 'default', 4200);
+    });
+    root.querySelector('#notif-battery-btn')?.addEventListener('click', async () => {
+      await WIRD.Native?.openBatterySettings?.();
+      WIRD.Notify.toast('اختر وِرد واجعله «غير مقيد» حتى لا تؤخر البطارية الأذان', 'default', 4200);
+    });
+    root.querySelector('#notif-app-settings-btn')?.addEventListener('click', async () => {
+      await WIRD.Native?.openAppSettings?.();
+    });
 
     root.querySelector('#setting-dark-mode')?.addEventListener('change', (e) => {
       const nextTheme = e.target.checked ? 'dark' : 'light';

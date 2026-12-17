@@ -12,10 +12,12 @@
   function start() {
     if (intervalId) clearInterval(intervalId);
     WIRD.Notify.checkDueReminders();
+    if (WIRD.Notify.checkDueSalawat) WIRD.Notify.checkDueSalawat();
     if (WIRD.Notify.checkDueFridayReminders) WIRD.Notify.checkDueFridayReminders();
     if (WIRD.QuranStore?.checkDueQuranReminder) WIRD.QuranStore.checkDueQuranReminder();
     intervalId = setInterval(() => {
       WIRD.Notify.checkDueReminders();
+      if (WIRD.Notify.checkDueSalawat) WIRD.Notify.checkDueSalawat();
       if (WIRD.Notify.checkDueFridayReminders) WIRD.Notify.checkDueFridayReminders();
       if (WIRD.QuranStore?.checkDueQuranReminder) WIRD.QuranStore.checkDueQuranReminder();
     }, 30000);
@@ -37,11 +39,20 @@
     if (WIRD.Native?.isNative?.()) {
       const perm = WIRD.Native.getPermissionStatus();
       if (perm === 'granted') {
+        const st = WIRD.Native.getNativeStatus ? WIRD.Native.getNativeStatus() : {};
+        if (st.exactAlarm && st.exactAlarm !== 'granted') {
+          return {
+            status: 'granted-inexact',
+            pillClass: 'pill-berry',
+            label: 'الإشعارات مفعّلة — يلزم إذن المنبهات الدقيقة',
+            hint: 'بدون إذن «المنبهات والتذكيرات» قد يؤخر أندرويد الأذان دقائق. اضغط زر «إذن المنبهات الدقيقة» وفعّله لوِرد.'
+          };
+        }
         return {
           status: 'granted',
           pillClass: 'pill-success',
           label: 'إشعارات التطبيق مفعّلة ✓',
-          hint: 'تمت جدولة تنبيهات الصلوات الخمس والأذكار في نظام أندرويد لتصلك حتى عند إغلاق التطبيق.'
+          hint: 'تمت جدولة الأذان والتذكيرات في نظام أندرويد لتصلك حتى عند إغلاق التطبيق. إن تأخرت على هاتفك، استثنِ وِرد من تحسين البطارية.'
         };
       }
       if (perm === 'denied') {

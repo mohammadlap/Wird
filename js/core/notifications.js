@@ -220,12 +220,45 @@
     }
   }
 
+  // Web/PWA fallback for salawat & dhikr reminders: fires while the app
+  // or PWA window is open (native Android schedules these in the system).
+  function checkDueSalawat(now = new Date()) {
+    try {
+      if (WIRD.Native?.isNative?.()) return false;
+      const pState = WIRD.PrayerStore?.getPrayerState?.();
+      const salawat = pState?.notifications?.salawat;
+      if (!salawat?.enabled || !WIRD.Native?.salawatSlots) return false;
+      const slots = WIRD.Native.salawatSlots(salawat);
+      const minsNow = now.getHours() * 60 + now.getMinutes();
+      if (!slots.includes(minsNow)) return false;
+      const slotKey = `${WIRD.Dates.getLocalDateKey(now)}_${minsNow}`;
+      if (salawat.lastFiredSlot === slotKey) return false;
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.salawat.lastFiredSlot = slotKey;
+      }, { skipSync: true });
+      const phrases = WIRD.Native.SALAWAT_PHRASES || [];
+      const phrase = phrases[Math.floor(minsNow / Math.max(1, salawat.intervalMinutes || 60)) % phrases.length]
+        || { title: 'اللهم صلِّ على محمد ﷺ', body: 'ألا بذكر الله تطمئن القلوب' };
+      toast(`${phrase.title} — ${phrase.body}`, 'celebrate', 5000);
+      showSystemNotification({
+        title: `وِرد | ${phrase.title}`,
+        body: phrase.body,
+        tag: `wird_salawat_${slotKey}`,
+        url: './index.html#tasbih'
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   WIRD.Notify = {
     toast,
     vibrate,
     showSystemNotification,
     checkDueReminders,
     checkDueFridayReminders,
+    checkDueSalawat,
     showFridayAlertCard
   };
 })(window);

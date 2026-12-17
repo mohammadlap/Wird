@@ -5,7 +5,7 @@
    for every page and asset.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.4.6';
+const CACHE_VERSION = 'wird-cache-v1.5.0';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 

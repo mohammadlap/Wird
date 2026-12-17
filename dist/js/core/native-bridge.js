@@ -1,7 +1,10 @@
 /* ==========================================================================
-   WIRD | وِرد — Capacitor Native Android Bridge & Background Alarm Scheduler
-   Handles native local notifications (prayers, adhkar, Friday, Quran),
-   Android notification channels, StatusBar theming, and SplashScreen lifecycle.
+   WIRD | وِرد — Capacitor Native Android Bridge & Notification Scheduler
+   Builds a concrete 14-day schedule (adhan alarms with sound, pre-alerts,
+   salawat/dhikr reminders, daily adhkar, Friday, Quran, pinned next-prayer
+   boundaries) and hands it to the native WirdNotify plugin, which arms
+   exact alarms that fire while the app is closed. Falls back to the
+   Capacitor LocalNotifications plugin on older APK builds.
    ========================================================================== */
 
 (function (global) {
@@ -9,12 +12,24 @@
 
   const WIRD = (global.WIRD = global.WIRD || {});
 
-  const PRAYER_CHANNEL_ID = 'wird_prayer';
-  const PRAYER_SILENT_CHANNEL_ID = 'wird_prayer_silent';
-  const ADHKAR_CHANNEL_ID = 'wird_adhkar';
+  const DAYS_AHEAD = 14;
+  const FIVE_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+  const SALAWAT_PHRASES = [
+    { title: 'اللهم صلِّ وسلِّم على نبينا محمد ﷺ', body: 'من صلّى عليّ حين يصبح وحين يمسي أدركته شفاعتي يوم القيامة' },
+    { title: 'سبحان الله وبحمده', body: 'من قالها مئة مرة حُطّت خطاياه وإن كانت مثل زبد البحر' },
+    { title: 'اللهم صلِّ على محمد وعلى آل محمد ﷺ', body: 'أكثروا من الصلاة عليّ يوم الجمعة وليلة الجمعة' },
+    { title: 'لا إله إلا الله وحده لا شريك له', body: 'له الملك وله الحمد وهو على كل شيء قدير' },
+    { title: 'أستغفر الله العظيم وأتوب إليه', body: 'من لزم الاستغفار جعل الله له من كل همٍّ فرجاً' },
+    { title: 'اللهم صلِّ وسلِّم وبارك على سيدنا محمد ﷺ', body: 'صلاة واحدة منك يصلّي الله بها عليك عشراً' },
+    { title: 'الحمد لله حمداً كثيراً طيباً مباركاً فيه', body: 'ألا بذكر الله تطمئن القلوب' },
+    { title: 'لا حول ولا قوة إلا بالله', body: 'كنز من كنوز الجنة' }
+  ];
 
   let cachedPerm = 'prompt';
   let cachedExactAlarm = 'prompt';
+  let cachedBatteryOptimized = false;
+  let cachedAdhanAudioReady = false;
   let syncTimer = null;
   let syncPromise = Promise.resolve();
   let initialized = false;
@@ -25,6 +40,10 @@
 
   function getPlugin(name) {
     return global.Capacitor?.Plugins?.[name] || null;
+  }
+
+  function hasWirdNotify() {
+    return Boolean(getPlugin('WirdNotify'));
   }
 
   function parseHM(hm, fallbackH = 8, fallbackM = 0) {
@@ -49,48 +68,243 @@
     } catch (_) {}
   }
 
-  async function ensureChannels() {
-    const LN = getPlugin('LocalNotifications');
-    if (!LN || typeof LN.createChannel !== 'function') return;
-    const channels = [
-      {
-        id: PRAYER_CHANNEL_ID,
-        name: 'مواقيت الصلاة والأذان',
-        description: 'تنبيهات دخول أوقات الصلوات الخمس والتنبيه المسبق',
-        importance: 4,
-        visibility: 1,
-        lights: true,
-        lightColor: '#B65D7A',
-        vibration: true
-      },
-      {
-        id: PRAYER_SILENT_CHANNEL_ID,
-        name: 'مواقيت الصلاة (صامت)',
-        description: 'تنبيهات مواقيت الصلاة دون صوت',
-        importance: 2,
-        visibility: 1,
-        vibration: true
-      },
-      {
-        id: ADHKAR_CHANNEL_ID,
-        name: 'الأذكار والقرآن والجمعة',
-        description: 'تذكيرات أذكار الصباح والمساء والنوم والقرآن ويوم الجمعة',
-        importance: 4,
-        visibility: 1,
-        lights: true,
-        lightColor: '#B65D7A',
-        vibration: true
-      }
-    ];
-    for (const ch of channels) {
-      try {
-        await LN.createChannel(ch);
-      } catch (_) {}
-    }
+  /* ------------------------------------------------------------------ */
+  /* Schedule payload (pure; unit-tested headlessly)                     */
+  /* ------------------------------------------------------------------ */
+
+  function salawatSlots({ startHour = 7, endHour = 22, intervalMinutes = 60 } = {}) {
+    const slots = [];
+    const interval = [30, 60, 120].includes(Number(intervalMinutes)) ? Number(intervalMinutes) : 60;
+    const start = Math.max(0, Math.min(23, Number(startHour) || 7)) * 60;
+    const end = Math.max(start + interval, Math.min(24, Number(endHour) || 22) * 60);
+    for (let t = start; t < end; t += interval) slots.push(t);
+    return slots;
   }
+
+  function buildSchedulePayload({ pState, appState, quranState, featuresState, now = new Date() } = {}) {
+    const alarms = [];
+    const pinnedStates = [];
+    const nowMs = now.getTime();
+    const notif = pState?.notifications || {};
+    const master = Boolean(notif.masterEnabled);
+    const pinnedEnabled = notif.pinnedEnabled !== false;
+    const salawat = notif.salawat || {};
+    const adhanTimesMs = [];
+
+    let city = null;
+    if (pState && WIRD.PrayerCalc && WIRD.CitiesData) {
+      const found = WIRD.CitiesData.findCity(pState.countryCode, pState.cityId);
+      const country = found.country;
+      city = found.city;
+      const preMins = Number(notif.preMinutes || 0);
+      const soundMode = notif.soundMode || 'adhan';
+
+      for (let d = 0; d < DAYS_AHEAD; d++) {
+        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+        const calc = WIRD.PrayerCalc.calculateDayTimes({
+          date: dt,
+          lat: city.lat,
+          lng: city.lng,
+          timeZone: country.timezone,
+          fallbackOffset: country.defaultOffsetHours,
+          methodId: pState.methodId,
+          asrMethodId: pState.asrMethodId
+        });
+
+        FIVE_PRAYERS.forEach((key, idx) => {
+          const pMins = calc.minutes[key];
+          if (pMins === null || pMins === undefined) return;
+          const meta = (WIRD.PRAYER_META || []).find((m) => m.key === key);
+          const fullName = meta?.fullName || key;
+          const time12 = calc.formatted12[key];
+          const adhanMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, pMins, 0) - calc.tzOffset * 3600 * 1000;
+          adhanTimesMs.push(adhanMs);
+
+          if (pinnedEnabled && adhanMs > nowMs) {
+            pinnedStates.push({ name: fullName, at: adhanMs, timeText: time12, city: city.name });
+            alarms.push({
+              id: 30000 + d * 10 + idx,
+              at: adhanMs + 30000,
+              type: 'pinned',
+              title: '',
+              body: '',
+              route: 'prayer',
+              sound: 'none'
+            });
+          }
+
+          if (!master) return;
+          const cfg = notif.prayers?.[key];
+          if (!cfg || !cfg.notify) return;
+
+          if (preMins > 0) {
+            const preMs = adhanMs - preMins * 60000;
+            if (preMs > nowMs + 5000) {
+              alarms.push({
+                id: 10000 + d * 20 + idx * 2,
+                at: preMs,
+                type: 'pre',
+                title: `وِرد | اقتربت ${fullName} (${city.name})`,
+                body: `متبقي ${preMins} دقائق — الموعد: ${time12}`,
+                route: 'prayer',
+                sound: soundMode === 'silent' ? 'none' : 'default'
+              });
+            }
+          }
+
+          if (adhanMs > nowMs + 5000) {
+            const sound = soundMode === 'silent'
+              ? 'none'
+              : soundMode === 'adhan' && cfg.adhan !== false
+                ? 'adhan'
+                : 'chime';
+            alarms.push({
+              id: 10000 + d * 20 + idx * 2 + 1,
+              at: adhanMs,
+              type: 'adhan',
+              title: `وِرد | حان الآن موعد ${fullName} (${city.name})`,
+              body: `الوقت: ${time12} — تقبّل الله طاعتكم`,
+              route: 'prayer',
+              sound
+            });
+          }
+        });
+      }
+    }
+
+    // Salawat / dhikr reminders (device-local clock, quiet hours respected)
+    if (salawat.enabled) {
+      const slots = salawatSlots(salawat);
+      let counter = 0;
+      for (let d = 0; d < DAYS_AHEAD; d++) {
+        for (const slotMins of slots) {
+          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, 0, slotMins, 0).getTime();
+          counter += 1;
+          if (at <= nowMs + 5000) continue;
+          // Avoid clashing with an adhan within 10 minutes either side.
+          if (adhanTimesMs.some((t) => Math.abs(t - at) < 10 * 60000)) continue;
+          const phrase = SALAWAT_PHRASES[counter % SALAWAT_PHRASES.length];
+          alarms.push({
+            id: 40000 + counter,
+            at,
+            type: 'reminder',
+            title: `وِرد | ${phrase.title}`,
+            body: phrase.body,
+            route: 'tasbih',
+            sound: 'default'
+          });
+        }
+      }
+    }
+
+    // Daily adhkar + Quran reminders (concrete times, device-local)
+    const rem = appState?.settings?.reminders;
+    const dailySlots = [];
+    if (rem?.enabled) {
+      dailySlots.push(
+        { time: rem.morningTime || '06:30', title: 'وِرد | أذكار الصباح', body: 'لا تنسَ قراءة أذكار الصباح في تطبيق وِرد', route: 'adhkar' },
+        { time: rem.eveningTime || '17:30', title: 'وِرد | أذكار المساء', body: 'حان وقت أذكار المساء لحفظك وطمأنينتك', route: 'adhkar' },
+        { time: rem.sleepTime || '22:30', title: 'وِرد | أذكار النوم', body: 'اختم يومك بأذكار النوم والاستغفار', route: 'adhkar' }
+      );
+    }
+    if (quranState?.reminders?.enabled) {
+      dailySlots.push({
+        time: quranState.reminders.time || '20:00',
+        title: 'وِرد | تذكير القرآن الكريم',
+        body: 'حان موعد وردك اليومي من القرآن الكريم',
+        route: 'quran-journey'
+      });
+    }
+    dailySlots.forEach((slot, slotIdx) => {
+      const hm = parseHM(slot.time);
+      for (let d = 0; d < DAYS_AHEAD; d++) {
+        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, hm.hour, hm.minute, 0).getTime();
+        if (at <= nowMs + 5000) continue;
+        alarms.push({
+          id: 20000 + d * 10 + slotIdx,
+          at,
+          type: 'daily',
+          title: slot.title,
+          body: slot.body,
+          route: slot.route,
+          sound: 'default'
+        });
+      }
+    });
+
+    // Friday reminders (next two Fridays)
+    const friday = featuresState?.friday;
+    if (friday?.enabled) {
+      const kahfHM = parseHM(friday.kahfTime || '09:00', 9, 0);
+      const salawatHM = parseHM(friday.salawatTime || '16:00', 16, 0);
+      let added = 0;
+      for (let d = 0; d < DAYS_AHEAD && added < 2; d++) {
+        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+        if (dt.getDay() !== 5) continue;
+        added += 1;
+        const items = [
+          { hm: kahfHM, title: 'وِرد | سورة الكهف يوم الجمعة', body: '«مَنْ قَرَأَ سُورَةَ الْكَهْفِ فِي يَوْمِ الْجُمُعَةِ، أَضَاءَ لَهُ مِنَ النُّورِ مَا بَيْنَ الْجُمُعَتَيْنِ»' },
+          { hm: salawatHM, title: 'وِرد | الصلاة على النبي ﷺ وساعة الإجابة', body: '«فَأَكْثِرُوا عَلَيَّ مِنَ الصَّلَاةِ فِيهِ» — ولا تنسَ تحري ساعة الإجابة بعد العصر' }
+        ];
+        items.forEach((item, i) => {
+          const at = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), item.hm.hour, item.hm.minute, 0).getTime();
+          if (at <= nowMs + 5000) return;
+          alarms.push({
+            id: 21000 + added * 10 + i,
+            at,
+            type: 'daily',
+            title: item.title,
+            body: item.body,
+            route: 'friday',
+            sound: 'default'
+          });
+        });
+      }
+    }
+
+    alarms.sort((a, b) => a.at - b.at);
+    pinnedStates.sort((a, b) => a.at - b.at);
+
+    const muezzin = (WIRD.ADHAN_MUEZZINS || []).find((m) => m.id === pState?.adhan?.muezzinId)
+      || (WIRD.ADHAN_MUEZZINS || [])[0];
+
+    return {
+      version: 2,
+      generatedAt: nowMs,
+      alarms: alarms.slice(0, 900),
+      pinned: { enabled: pinnedEnabled, states: pinnedStates.slice(0, 80) },
+      adhanAudioUrl: master && notif.soundMode === 'adhan' && muezzin?.url ? muezzin.url : '',
+      adhanVolume: Math.max(0, Math.min(1, Number(pState?.adhan?.volume ?? 0.85)))
+    };
+  }
+
+  function currentPayload() {
+    return buildSchedulePayload({
+      pState: WIRD.PrayerStore?.getPrayerState?.(),
+      appState: WIRD.Store?.getState?.(),
+      quranState: WIRD.QuranStore?.getState?.(),
+      featuresState: WIRD.FeaturesStore?.getState?.(),
+      now: new Date()
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Permission state                                                    */
+  /* ------------------------------------------------------------------ */
 
   async function refreshPermissionState() {
     if (!isNative()) return { display: 'prompt', exactAlarm: 'prompt' };
+    const WN = getPlugin('WirdNotify');
+    if (WN) {
+      try {
+        const st = await WN.getStatus();
+        cachedPerm = st?.display || 'prompt';
+        cachedExactAlarm = st?.exactAlarm || 'prompt';
+        cachedBatteryOptimized = Boolean(st?.batteryOptimized);
+        cachedAdhanAudioReady = Boolean(st?.adhanAudioReady);
+      } catch (_) {}
+      return { display: cachedPerm, exactAlarm: cachedExactAlarm };
+    }
     const LN = getPlugin('LocalNotifications');
     if (!LN) return { display: 'denied', exactAlarm: 'denied' };
     try {
@@ -118,15 +332,39 @@
     return cachedExactAlarm;
   }
 
+  function getNativeStatus() {
+    return {
+      display: cachedPerm,
+      exactAlarm: cachedExactAlarm,
+      batteryOptimized: cachedBatteryOptimized,
+      adhanAudioReady: cachedAdhanAudioReady,
+      hasWirdNotify: hasWirdNotify()
+    };
+  }
+
   async function requestPermissions({ promptExactAlarm = false } = {}) {
     if (!isNative()) return 'unsupported';
+    const WN = getPlugin('WirdNotify');
+    if (WN) {
+      try {
+        const st = await WN.requestPermissions();
+        cachedPerm = st?.display || 'prompt';
+        cachedExactAlarm = st?.exactAlarm || cachedExactAlarm;
+        if (cachedPerm === 'granted') {
+          scheduleSync();
+          return 'granted';
+        }
+        return cachedPerm === 'denied' ? 'denied' : 'default';
+      } catch (_) {
+        return 'denied';
+      }
+    }
     const LN = getPlugin('LocalNotifications');
     if (!LN) return 'unsupported';
     try {
       const res = await LN.requestPermissions();
       cachedPerm = res?.display || 'prompt';
       if (cachedPerm === 'granted') {
-        await ensureChannels();
         if (promptExactAlarm && typeof LN.checkExactNotificationSetting === 'function') {
           const ex = await LN.checkExactNotificationSetting();
           cachedExactAlarm = ex?.exact_alarm || 'granted';
@@ -144,186 +382,99 @@
     }
   }
 
-  function buildScheduledItems(exactAllowed) {
-    const items = [];
-    const now = new Date();
-    const nowMs = now.getTime();
-
-    // 1. Prayer Times (next 3 days) + Pre-Prayer alerts
-    const pState = WIRD.PrayerStore?.getPrayerState?.();
-    if (pState && pState.notifications?.masterEnabled && WIRD.PrayerCalc && WIRD.CitiesData) {
-      const { country, city } = WIRD.CitiesData.findCity(pState.countryCode, pState.cityId);
-      const preMins = Number(pState.notifications.preMinutes || 0);
-      const isSilent = pState.notifications.soundMode === 'silent';
-      const channelId = isSilent ? PRAYER_SILENT_CHANNEL_ID : PRAYER_CHANNEL_ID;
-      const fivePrayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-
-      for (let d = 0; d < 3; d++) {
-        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
-        const calc = WIRD.PrayerCalc.calculateDayTimes({
-          date: dt,
-          lat: city.lat,
-          lng: city.lng,
-          timeZone: country.timezone,
-          fallbackOffset: country.defaultOffsetHours,
-          methodId: pState.methodId,
-          asrMethodId: pState.asrMethodId
-        });
-
-        fivePrayers.forEach((key, idx) => {
-          const cfg = pState.notifications.prayers?.[key];
-          if (!cfg || !cfg.notify) return;
-          const pMins = calc.minutes[key];
-          if (pMins === null || pMins === undefined) return;
-          const meta = (WIRD.PRAYER_META || []).find((m) => m.key === key);
-          const fullName = meta?.fullName || key;
-          const time12 = calc.formatted12[key];
-
-          if (preMins > 0) {
-            const preUtcMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, pMins - preMins, 0) - calc.tzOffset * 3600 * 1000;
-            if (preUtcMs > nowMs + 5000) {
-              items.push({
-                id: 1000 + d * 20 + idx * 2,
-                title: `وِرد | اقتربت ${fullName} (${city.name})`,
-                body: `متبقي ${WIRD.Arabic.formatNumber(preMins)} دقائق — الموعد: ${time12}`,
-                channelId,
-                smallIcon: 'ic_stat_wird',
-                iconColor: '#B65D7A',
-                autoCancel: true,
-                foreground: true,
-                isExactNotification: exactAllowed,
-                extra: { route: 'prayer' },
-                schedule: { at: new Date(preUtcMs), allowWhileIdle: true }
-              });
-            }
-          }
-
-          const adhanUtcMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, pMins, 0) - calc.tzOffset * 3600 * 1000;
-          if (adhanUtcMs > nowMs + 5000) {
-            items.push({
-              id: 1000 + d * 20 + idx * 2 + 1,
-              title: `وِرد | حان الآن موعد ${fullName} (${city.name})`,
-              body: `الوقت: ${time12} — تقبّل الله طاعتكم`,
-              channelId,
-              smallIcon: 'ic_stat_wird',
-              iconColor: '#B65D7A',
-              autoCancel: true,
-              foreground: true,
-              isExactNotification: exactAllowed,
-              extra: { route: 'prayer' },
-              schedule: { at: new Date(adhanUtcMs), allowWhileIdle: true }
-            });
-          }
-        });
-      }
-    }
-
-    // 2. Daily Adhkar Reminders
-    const appState = WIRD.Store?.getState?.();
-    const rem = appState?.settings?.reminders;
-    if (rem && rem.enabled) {
-      const adhkarSlots = [
-        { id: 2001, time: rem.morningTime || '06:30', title: 'وِرد | أذكار الصباح', body: 'لا تنسَ قراءة أذكار الصباح في تطبيق وِرد' },
-        { id: 2002, time: rem.eveningTime || '17:30', title: 'وِرد | أذكار المساء', body: 'حان وقت أذكار المساء لحفظك وطمأنينتك' },
-        { id: 2003, time: rem.sleepTime || '22:30', title: 'وِرد | أذكار النوم', body: 'اختم يومك بأذكار النوم والاستغفار' }
-      ];
-      for (const s of adhkarSlots) {
-        const hm = parseHM(s.time);
-        items.push({
-          id: s.id,
-          title: s.title,
-          body: s.body,
-          channelId: ADHKAR_CHANNEL_ID,
-          smallIcon: 'ic_stat_wird',
-          iconColor: '#B65D7A',
-          autoCancel: true,
-          foreground: true,
-          isExactNotification: exactAllowed,
-          extra: { route: 'adhkar' },
-          schedule: { on: { hour: hm.hour, minute: hm.minute }, allowWhileIdle: true }
-        });
-      }
-    }
-
-    // 3. Daily Quran Reminder
-    const qState = WIRD.QuranStore?.getState?.();
-    if (qState?.reminders?.enabled) {
-      const hm = parseHM(qState.reminders.time || '20:00', 20, 0);
-      items.push({
-        id: 2004,
-        title: 'وِرد | تذكير القرآن الكريم',
-        body: 'حان موعد وردك اليومي من القرآن الكريم',
-        channelId: ADHKAR_CHANNEL_ID,
-        smallIcon: 'ic_stat_wird',
-        iconColor: '#B65D7A',
-        autoCancel: true,
-        foreground: true,
-        isExactNotification: exactAllowed,
-        extra: { route: 'quran-journey' },
-        schedule: { on: { hour: hm.hour, minute: hm.minute }, allowWhileIdle: true }
-      });
-    }
-
-    // 4. Weekly Friday Reminders (Weekday.Friday = 6)
-    const fState = WIRD.FeaturesStore?.getState?.();
-    if (fState?.friday?.enabled) {
-      const kahfHM = parseHM(fState.friday.kahfTime || '09:00', 9, 0);
-      const salawatHM = parseHM(fState.friday.salawatTime || '16:00', 16, 0);
-      items.push({
-        id: 2005,
-        title: 'وِرد | سورة الكهف يوم الجمعة',
-        body: '«مَنْ قَرَأَ سُورَةَ الْكَهْفِ فِي يَوْمِ الْجُمُعَةِ، أَضَاءَ لَهُ مِنَ النُّورِ مَا بَيْنَ الْجُمُعَتَيْنِ»',
-        channelId: ADHKAR_CHANNEL_ID,
-        smallIcon: 'ic_stat_wird',
-        iconColor: '#B65D7A',
-        autoCancel: true,
-        foreground: true,
-        isExactNotification: exactAllowed,
-        extra: { route: 'friday' },
-        schedule: { on: { weekday: 6, hour: kahfHM.hour, minute: kahfHM.minute }, allowWhileIdle: true }
-      });
-      items.push({
-        id: 2006,
-        title: 'وِرد | الصلاة على النبي ﷺ وساعة الإجابة',
-        body: '«فَأَكْثِرُوا عَلَيَّ مِنَ الصَّلَاةِ فِيهِ» — ولا تنسَ تحري ساعة الإجابة بعد العصر',
-        channelId: ADHKAR_CHANNEL_ID,
-        smallIcon: 'ic_stat_wird',
-        iconColor: '#B65D7A',
-        autoCancel: true,
-        foreground: true,
-        isExactNotification: exactAllowed,
-        extra: { route: 'friday' },
-        schedule: { on: { weekday: 6, hour: salawatHM.hour, minute: salawatHM.minute }, allowWhileIdle: true }
-      });
-    }
-
-    return items;
+  async function openAppSettings() {
+    const WN = getPlugin('WirdNotify');
+    if (WN) { try { await WN.openAppSettings(); } catch (_) {} }
   }
+
+  async function openExactAlarmSettings() {
+    const WN = getPlugin('WirdNotify');
+    if (WN) { try { await WN.openExactAlarmSettings(); return; } catch (_) {} }
+    const LN = getPlugin('LocalNotifications');
+    if (LN && typeof LN.changeExactNotificationSetting === 'function') {
+      try { await LN.changeExactNotificationSetting(); } catch (_) {}
+    }
+  }
+
+  async function openBatterySettings() {
+    const WN = getPlugin('WirdNotify');
+    if (WN) { try { await WN.openBatterySettings(); } catch (_) {} }
+  }
+
+  async function testNotification(kind = 'reminder') {
+    if (!isNative()) return false;
+    const WN = getPlugin('WirdNotify');
+    const { display } = await refreshPermissionState();
+    if (display !== 'granted') return false;
+    if (WN) {
+      try {
+        const res = await WN.testNotification({ kind });
+        return Boolean(res?.posted);
+      } catch (_) {
+        return false;
+      }
+    }
+    return showImmediateNotification({
+      title: kind === 'adhan' ? 'وِرد | تجربة الأذان' : 'وِرد | اللهم صلِّ على محمد ﷺ',
+      body: 'تجربة إشعار من تطبيق وِرد',
+      url: './index.html#prayer'
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sync                                                                */
+  /* ------------------------------------------------------------------ */
 
   async function runSync() {
     if (!isNative()) return;
+    const payload = currentPayload();
+    const WN = getPlugin('WirdNotify');
+    if (WN) {
+      try {
+        const res = await WN.syncSchedule({ config: payload });
+        if (res?.exactAlarm) cachedExactAlarm = res.exactAlarm;
+        cachedAdhanAudioReady = Boolean(res?.adhanAudioReady);
+      } catch (_) {}
+      return;
+    }
+    // Legacy fallback for older APK builds without the WirdNotify plugin.
     const LN = getPlugin('LocalNotifications');
     if (!LN) return;
     const { display, exactAlarm } = await refreshPermissionState();
     if (display !== 'granted') return;
-
-    await ensureChannels();
-
+    try {
+      await LN.createChannel({
+        id: 'wird_prayer', name: 'مواقيت الصلاة والأذان', importance: 4,
+        visibility: 1, vibration: true, lightColor: '#B65D7A'
+      });
+      await LN.createChannel({
+        id: 'wird_adhkar', name: 'الأذكار والتذكيرات', importance: 4,
+        visibility: 1, vibration: true, lightColor: '#B65D7A'
+      });
+    } catch (_) {}
     try {
       const pending = await LN.getPending();
-      const toCancel = (pending?.notifications || [])
-        .filter((n) => n.id >= 1000 && n.id < 3000)
-        .map((n) => ({ id: n.id }));
-      if (toCancel.length) {
-        await LN.cancel({ notifications: toCancel });
-      }
+      const toCancel = (pending?.notifications || []).map((n) => ({ id: n.id }));
+      if (toCancel.length) await LN.cancel({ notifications: toCancel });
     } catch (_) {}
-
-    const notifications = buildScheduledItems(exactAlarm === 'granted');
+    const notifications = payload.alarms
+      .filter((a) => a.type !== 'pinned')
+      .slice(0, 60)
+      .map((a) => ({
+        id: a.id % 100000,
+        title: a.title,
+        body: a.body,
+        channelId: a.type === 'adhan' || a.type === 'pre' ? 'wird_prayer' : 'wird_adhkar',
+        smallIcon: 'ic_stat_wird',
+        iconColor: '#B65D7A',
+        autoCancel: true,
+        foreground: true,
+        isExactNotification: exactAlarm === 'granted',
+        extra: { route: a.route },
+        schedule: { at: new Date(a.at), allowWhileIdle: true }
+      }));
     if (notifications.length) {
-      try {
-        await LN.schedule({ notifications });
-      } catch (_) {}
+      try { await LN.schedule({ notifications }); } catch (_) {}
     }
   }
 
@@ -337,35 +488,47 @@
 
   async function showImmediateNotification({ title, body = '', url = './index.html' } = {}) {
     if (!isNative()) return false;
-    const LN = getPlugin('LocalNotifications');
-    if (!LN) return false;
+    const route = (String(url).split('#')[1] || 'home').split('?')[0];
     const { display } = await refreshPermissionState();
     if (display !== 'granted') return false;
-    await ensureChannels();
-    const route = (String(url).split('#')[1] || 'home').split('?')[0];
+    const WN = getPlugin('WirdNotify');
+    if (WN) {
+      try {
+        const res = await WN.postNow({ title, body, route });
+        return Boolean(res?.posted);
+      } catch (_) {
+        return false;
+      }
+    }
+    const LN = getPlugin('LocalNotifications');
+    if (!LN) return false;
     const id = 9000 + (Math.floor(Date.now() / 100) % 900);
     try {
       await LN.schedule({
-        notifications: [
-          {
-            id,
-            title,
-            body,
-            channelId: route === 'prayer' ? PRAYER_CHANNEL_ID : ADHKAR_CHANNEL_ID,
-            smallIcon: 'ic_stat_wird',
-            iconColor: '#B65D7A',
-            autoCancel: true,
-            foreground: true,
-            isExactNotification: false,
-            extra: { route },
-            schedule: { at: new Date(Date.now() + 180) }
-          }
-        ]
+        notifications: [{
+          id, title, body,
+          channelId: route === 'prayer' ? 'wird_prayer' : 'wird_adhkar',
+          smallIcon: 'ic_stat_wird',
+          iconColor: '#B65D7A',
+          autoCancel: true,
+          foreground: true,
+          extra: { route },
+          schedule: { at: new Date(Date.now() + 180) }
+        }]
       });
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  async function consumePendingRoute() {
+    const WN = getPlugin('WirdNotify');
+    if (!WN) return;
+    try {
+      const res = await WN.consumeRoute();
+      if (res?.route && WIRD.Router?.navigate) WIRD.Router.navigate(res.route);
+    } catch (_) {}
   }
 
   async function init() {
@@ -377,39 +540,55 @@
       try {
         await LN.addListener('localNotificationActionPerformed', (ev) => {
           const target = ev?.notification?.extra?.route;
-          if (target && WIRD.Router?.navigate) {
-            WIRD.Router.navigate(target);
-          }
+          if (target && WIRD.Router?.navigate) WIRD.Router.navigate(target);
         });
       } catch (_) {}
-
-      const { display } = await refreshPermissionState();
-      if (display === 'granted') {
-        await ensureChannels();
-        scheduleSync();
-      }
-      const route = WIRD.Router?.getCurrentRoute?.();
-      if (['prayer', 'settings', 'friday'].includes(route)) {
-        WIRD.Router.renderCurrent();
-      }
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          const prev = cachedPerm;
-          refreshPermissionState().then(({ display: nextDisplay }) => {
-            if (nextDisplay === 'granted') scheduleSync();
-            if (nextDisplay !== prev && ['prayer', 'settings', 'friday'].includes(WIRD.Router?.getCurrentRoute?.())) {
-              WIRD.Router.renderCurrent();
-            }
-          });
-        }
-      });
     }
+
+    const { display } = await refreshPermissionState();
+    if (display === 'granted') {
+      scheduleSync();
+    } else if (display === 'prompt') {
+      // Root-cause fix: master notifications default to ON, but the OS
+      // permission was never requested unless the user found a toggle.
+      // Ask once, shortly after first launch.
+      let asked = false;
+      try { asked = global.localStorage.getItem('wird_notif_prompted') === '1'; } catch (_) {}
+      const pState = WIRD.PrayerStore?.getPrayerState?.();
+      if (!asked && pState?.notifications?.masterEnabled) {
+        setTimeout(async () => {
+          try { global.localStorage.setItem('wird_notif_prompted', '1'); } catch (_) {}
+          const perm = await requestPermissions();
+          if (perm === 'granted') scheduleSync();
+          if (['prayer', 'settings', 'friday'].includes(WIRD.Router?.getCurrentRoute?.())) {
+            WIRD.Router.renderCurrent();
+          }
+        }, 1500);
+      }
+    }
+
+    await consumePendingRoute();
+    const route = WIRD.Router?.getCurrentRoute?.();
+    if (['prayer', 'settings', 'friday'].includes(route)) {
+      WIRD.Router.renderCurrent();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        const prev = cachedPerm;
+        refreshPermissionState().then(({ display: nextDisplay }) => {
+          if (nextDisplay === 'granted') scheduleSync();
+          consumePendingRoute();
+          if (nextDisplay !== prev && ['prayer', 'settings', 'friday'].includes(WIRD.Router?.getCurrentRoute?.())) {
+            WIRD.Router.renderCurrent();
+          }
+        });
+      }
+    });
 
     const SplashScreen = getPlugin('SplashScreen');
     if (SplashScreen && typeof SplashScreen.hide === 'function') {
-      try {
-        await SplashScreen.hide();
-      } catch (_) {}
+      try { await SplashScreen.hide(); } catch (_) {}
     }
   }
 
@@ -420,8 +599,16 @@
     refreshPermissionState,
     getPermissionStatus,
     getExactAlarmStatus,
+    getNativeStatus,
     requestPermissions,
+    openAppSettings,
+    openExactAlarmSettings,
+    openBatterySettings,
+    testNotification,
     scheduleSync,
-    showImmediateNotification
+    showImmediateNotification,
+    buildSchedulePayload,
+    salawatSlots,
+    SALAWAT_PHRASES
   };
 })(window);
