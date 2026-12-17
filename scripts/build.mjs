@@ -226,7 +226,7 @@ for (const fullPath of listFiles(path.join(ROOT, 'assets'))) {
 }
 
 // 6. Compact HTML pages & verify every local href/src in dist
-for (const htmlFile of ['index.html', '404.html', 'offline.html']) {
+for (const htmlFile of ['index.html', '404.html', 'offline.html', 'privacy.html']) {
   const raw = fs.readFileSync(path.join(ROOT, htmlFile), 'utf8');
   const compacted = compactHtmlSafely(raw);
   assertNoSecretsOrDebug(htmlFile, compacted);
