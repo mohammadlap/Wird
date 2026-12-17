@@ -649,7 +649,7 @@
   }
 
   async function pushBundleToCloud(bundle, userId) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = WIRD.getSupabaseClient?.();
     if (!client) throw new Error('Supabase client unavailable');
 
     const snapshotPayload = {
@@ -832,7 +832,7 @@
       try {
         lastError = null;
         notify();
-        const client = WIRD.SupabaseConfig?.getClient?.();
+        const client = WIRD.getSupabaseClient?.();
         if (!client) throw new Error('Supabase client unavailable');
 
         const { data: remoteRow, error } = await client

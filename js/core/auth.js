@@ -496,6 +496,9 @@
               if (flowHint === 'recovery') {
                 state.infoMessage = '';
                 state.error = 'لأسباب أمنية يجب فتح رابط استعادة كلمة المرور في نفس المتصفح الذي طلبته منه. يرجى طلب رابط جديد وفتحه في نفس المتصفح.';
+              } else if (flowHint === 'oauth') {
+                state.infoMessage = '';
+                state.error = 'تعذر إكمال التحقق عبر Google لأن الجلسة بدأت في متصفح أو نافذة مختلفة؛ يرجى المحاولة مرة أخرى.';
               } else {
                 // Server already confirmed the email before redirecting here with ?code=
                 state.error = '';
@@ -518,6 +521,9 @@
           if (flowHint === 'recovery') {
             state.infoMessage = '';
             state.error = 'لأسباب أمنية يجب فتح رابط استعادة كلمة المرور في نفس المتصفح الذي طلبته منه. يرجى طلب رابط جديد وفتحه في نفس المتصفح.';
+          } else if (flowHint === 'oauth') {
+            state.infoMessage = '';
+            state.error = 'تعذر إكمال التحقق عبر Google لأن الجلسة بدأت في متصفح أو نافذة مختلفة؛ يرجى المحاولة مرة أخرى.';
           } else {
             state.error = '';
             state.infoMessage = 'تم تأكيد بريدك الإلكتروني بنجاح! يمكنك الآن تسجيل الدخول ببريدك وكلمة المرور.';
@@ -596,7 +602,7 @@
 
     bindNativeDeepLinks();
 
-    client.auth.onAuthStateChange(async (event, session) => {
+    client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         state.session = session || null;
         state.user = session?.user || null;
@@ -621,7 +627,19 @@
 
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         if (state.status !== 'recovery') {
-          await verifySessionNow({ quiet: true });
+          if (
+            event === 'SIGNED_IN' &&
+            state.status === 'authenticated' &&
+            state.user?.id &&
+            state.user.id === session?.user?.id &&
+            Date.now() - state.lastVerifiedAt < 4000
+          ) {
+            return;
+          }
+          // Defer outside GoTrue internal lock callback to prevent getSession()/getUser() deadlocks
+          setTimeout(() => {
+            verifySessionNow({ quiet: true });
+          }, 0);
         }
       }
     });
@@ -802,18 +820,38 @@
       return { ok: false, error: 'يتطلب تسجيل الدخول عبر Google اتصالاً بالإنترنت.' };
     }
 
+    if (typeof global.fetch === 'function' && WIRD.SUPABASE_CONFIG?.url && WIRD.SUPABASE_CONFIG?.publishableKey) {
+      try {
+        const cfgRes = await global.fetch(`${WIRD.SUPABASE_CONFIG.url}/auth/v1/settings`, {
+          headers: { apikey: WIRD.SUPABASE_CONFIG.publishableKey }
+        });
+        if (cfgRes.ok) {
+          const cfgJson = await cfgRes.json().catch(() => null);
+          if (cfgJson?.external && cfgJson.external.google === false) {
+            return {
+              ok: false,
+              error: 'تسجيل الدخول عبر Google غير مفعّل بعد في إعدادات Supabase Authentication (يلزم إدخال Client ID وClient Secret).'
+            };
+          }
+        }
+      } catch (_) {}
+    }
+
     const native = isNative();
     if (native) bindNativeDeepLinks();
     const { data, error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: getRedirectUrl(),
+        redirectTo: getRedirectUrl('oauth'),
         skipBrowserRedirect: native,
         queryParams: { prompt: 'select_account' }
       }
     });
 
     if (error) return { ok: false, error: mapAuthError(error) };
+    if (native && !data?.url) {
+      return { ok: false, error: 'لم يتم استلام رابط تسجيل الدخول من Google.' };
+    }
 
     if (native && data?.url) {
       const BrowserPlugin = global.Capacitor?.Plugins?.Browser;

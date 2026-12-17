@@ -50,7 +50,7 @@
         flowType: 'pkce',
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: false,
         storageKey: 'wird_supabase_auth',
         storage: safeStorage
       }

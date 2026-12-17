@@ -185,9 +185,11 @@
       </section>
 
       <div class="admin-list-stack">
-        ${!state.users.length
-          ? `<div class="card"><p style="margin:0;color:var(--text-muted);">لا يوجد مستخدمون مطابقون لنتيجة البحث.</p></div>`
-          : state.users.map((u) => {
+        ${state.loading && !state.users.length
+          ? `<div class="card"><p style="margin:0;color:var(--text-muted);">جاري تحميل قائمة المستخدمين...</p></div>`
+          : !state.users.length
+            ? `<div class="card"><p style="margin:0;color:var(--text-muted);">لا يوجد مستخدمون مطابقون لنتيجة البحث.</p></div>`
+            : state.users.map((u) => {
               const isSelf = u.id === myId;
               const canManageTarget = !isSelf && (isSuper || u.role === 'user');
               const roleBadgeCls = u.role === 'super_admin' ? 'pill-rose' : u.role === 'admin' ? 'pill-plum' : 'pill-gold';

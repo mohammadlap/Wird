@@ -72,8 +72,12 @@
     }
   }
 
+  function getClient() {
+    return WIRD.getSupabaseClient?.() || null;
+  }
+
   async function invokeAdminUsers(payload) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('تعذر الاتصال بخدمة الحسابات');
     if (WIRD.Auth?.isOffline?.()) {
       throw new Error('يتطلب هذا الإجراء اتصالاً نشطاً بالإنترنت');
@@ -157,7 +161,7 @@
       return { announcements: cachedPublicAnnouncements, config: cachedConfig };
     }
 
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client || WIRD.Auth?.isOffline?.()) {
       cachedPublicAnnouncements = loadJsonCache(ANNOUNCEMENTS_CACHE_KEY, cachedPublicAnnouncements);
       cachedConfig = loadJsonCache(CONFIG_CACHE_KEY, cachedConfig);
@@ -219,7 +223,7 @@
   // ---- Admin Announcements CRUD ----
 
   async function adminListAnnouncements() {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
     const { data, error } = await client
       .from('app_announcements')
@@ -231,7 +235,7 @@
   }
 
   async function createAnnouncement({ title, body, variant = 'info', targetRoute = '', isActive = true, endsAt = null }) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     const actorId = WIRD.Auth?.getState?.()?.user?.id || null;
     if (!client || !actorId) throw new Error('يجب تسجيل الدخول كمشرف');
 
@@ -256,7 +260,7 @@
   }
 
   async function updateAnnouncement(id, patch) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
     const clean = {};
     if (patch.title !== undefined) clean.title = String(patch.title).trim();
@@ -279,7 +283,7 @@
   }
 
   async function deleteAnnouncement(id) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
     const { error } = await client.from('app_announcements').delete().eq('id', id);
     if (error) throw new Error(error.message);
@@ -290,7 +294,7 @@
   // ---- User Feedback (Self & Admin Inbox) ----
 
   async function submitFeedback({ category = 'suggestion', subject, message }) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     const userId = WIRD.Auth?.getState?.()?.user?.id;
     if (!client || !userId) throw new Error('يجب تسجيل الدخول لإرسال ملاحظتك');
     if (WIRD.Auth?.isOffline?.()) throw new Error('يتطلب إرسال الملاحظة اتصالاً بالإنترنت');
@@ -318,7 +322,7 @@
   }
 
   async function listMyFeedback() {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     const userId = WIRD.Auth?.getState?.()?.user?.id;
     if (!client || !userId || WIRD.Auth?.isOffline?.()) return [];
     const { data, error } = await client
@@ -332,7 +336,7 @@
   }
 
   async function adminListFeedback({ status = 'all' } = {}) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
 
     let q = client
@@ -368,7 +372,7 @@
   }
 
   async function updateFeedback(id, { status, adminNote }) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     const actorId = WIRD.Auth?.getState?.()?.user?.id || null;
     if (!client || !actorId) throw new Error('يجب تسجيل الدخول كمشرف');
 
@@ -389,7 +393,7 @@
   }
 
   async function deleteFeedback(id) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
     const { error } = await client.from('user_feedback').delete().eq('id', id);
     if (error) throw new Error(error.message);
@@ -399,7 +403,7 @@
   // ---- App Config (Super Admin write) & Audit Logs (Admin read) ----
 
   async function updateAppConfig(key, value) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     const actorId = WIRD.Auth?.getState?.()?.user?.id || null;
     if (!client || !actorId) throw new Error('يجب تسجيل الدخول');
 
@@ -422,7 +426,7 @@
   }
 
   async function listAuditLogs({ limit = 40 } = {}) {
-    const client = WIRD.SupabaseConfig?.getClient?.();
+    const client = getClient();
     if (!client) throw new Error('عميل الاتصال غير متاح');
     const { data, error } = await client
       .from('admin_audit_logs')
