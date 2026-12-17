@@ -79,6 +79,14 @@ assert.ok(payload.pinned.states.length >= 65, 'pinned states');
 assert.equal(payload.pinned.states[0].at, firstAdhan.at, 'pinned next = next adhan');
 assert.ok(payload.pinned.states[0].name.includes('صلاة'), 'pinned name Arabic');
 assert.ok(byType('pinned').length >= 65, 'pinned boundary alarms');
+// Pinned card payload: five day chips, next key/icon/city for the custom view
+const pinned0 = payload.pinned.states[0];
+assert.ok(Array.isArray(pinned0.day) && pinned0.day.length === 5, 'pinned day chips');
+assert.equal(pinned0.day.map((d) => d.key).join(','), 'fajr,dhuhr,asr,maghrib,isha', 'pinned chip order');
+assert.ok(pinned0.day.every((d) => d.name && d.timeText), 'pinned chip labels');
+assert.ok(pinned0.day.some((d) => d.key === pinned0.key), 'pinned next key in chips');
+assert.ok(['sun', 'moon', 'spark'].includes(pinned0.icon), 'pinned icon');
+assert.ok(pinned0.city && pinned0.shortName, 'pinned city/short name');
 
 // Salawat: hourly 07:00-22:00, quiet at night, no clash within 10min of adhan
 assert.ok(reminders.length > 150, `salawat count ${reminders.length}`);

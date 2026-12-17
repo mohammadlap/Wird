@@ -254,10 +254,7 @@
     root.innerHTML = `
       <div class="auth-gate-topbar">
         <span class="pill pill-rose">بوابة الدخول الآمنة</span>
-        <button type="button" class="btn btn-secondary btn-sm btn-pill" id="auth-theme-toggle-btn">
-          ${WIRD.UI.icon(theme === 'dark' ? 'sun' : 'moon')}
-          <span>${theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي'}</span>
-        </button>
+        ${WIRD.ThemeToggle ? WIRD.ThemeToggle.markup(104, 48) : ''}
       </div>
 
       <section class="auth-gate-card" aria-label="تسجيل الدخول إلى تطبيق وِرد">
@@ -317,11 +314,7 @@
       root.querySelector('#auth-rec-strength')
     );
 
-    root.querySelector('#auth-theme-toggle-btn')?.addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-      WIRD.App?.applyTheme?.(current === 'dark' ? 'light' : 'dark');
-      render();
-    });
+    WIRD.ThemeToggle?.mountAll?.(root);
 
     root.querySelectorAll('[data-auth-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {

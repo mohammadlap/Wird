@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -249,6 +250,66 @@ public final class NotifyStore {
         } catch (Exception ignored) {}
     }
 
+
+    private static int pinnedIconRes(String icon) {
+        if ("moon".equals(icon)) return R.drawable.ic_pinned_moon;
+        if ("spark".equals(icon)) return R.drawable.ic_pinned_spark;
+        return R.drawable.ic_pinned_sun;
+    }
+
+    /**
+     * Compact plum prayer-card views for the pinned notification:
+     * collapsed ~76dp (name, time, city, live countdown) and an expanded
+     * card mirroring the in-app prayer card with all five prayer chips.
+     * Returns {compact, expanded} or null to fall back to the standard look.
+     */
+    private static RemoteViews[] buildPinnedViews(Context ctx, JSONObject current) {
+        try {
+            String name = current.optString("name", "الصلاة القادمة");
+            String timeText = current.optString("timeText", "");
+            String city = current.optString("city", "");
+            long at = current.optLong("at", System.currentTimeMillis());
+            int icon = pinnedIconRes(current.optString("icon", "sun"));
+            String pkg = ctx.getPackageName();
+
+            RemoteViews compact = new RemoteViews(pkg, R.layout.notification_pinned_compact);
+            compact.setImageViewResource(R.id.pinned_icon, icon);
+            compact.setTextViewText(R.id.pinned_title, "القادمة: " + name);
+            compact.setTextViewText(R.id.pinned_subtitle,
+                "الوقت: " + timeText + (city.isEmpty() ? "" : " - " + city));
+            compact.setChronometer(R.id.pinned_countdown, at, null, true);
+            compact.setChronometerCountDown(R.id.pinned_countdown, true);
+
+            RemoteViews expanded = new RemoteViews(pkg, R.layout.notification_pinned_expanded);
+            expanded.setImageViewResource(R.id.pinned_big_icon, icon);
+            expanded.setTextViewText(R.id.pinned_big_name, name);
+            expanded.setTextViewText(R.id.pinned_big_time, "الوقت: " + timeText);
+            expanded.setTextViewText(R.id.pinned_city, city);
+            expanded.setChronometer(R.id.pinned_big_countdown, at, null, true);
+            expanded.setChronometerCountDown(R.id.pinned_big_countdown, true);
+
+            JSONArray day = current.optJSONArray("day");
+            String nextKey = current.optString("key", "");
+            int[] chipIds = {R.id.pinned_chip0, R.id.pinned_chip1, R.id.pinned_chip2, R.id.pinned_chip3, R.id.pinned_chip4};
+            int[] nameIds = {R.id.pinned_chip0_name, R.id.pinned_chip1_name, R.id.pinned_chip2_name, R.id.pinned_chip3_name, R.id.pinned_chip4_name};
+            int[] timeIds = {R.id.pinned_chip0_time, R.id.pinned_chip1_time, R.id.pinned_chip2_time, R.id.pinned_chip3_time, R.id.pinned_chip4_time};
+            if (day != null) {
+                for (int i = 0; i < chipIds.length && i < day.length(); i++) {
+                    JSONObject d = day.optJSONObject(i);
+                    if (d == null) continue;
+                    expanded.setTextViewText(nameIds[i], d.optString("name", ""));
+                    expanded.setTextViewText(timeIds[i], d.optString("timeText", ""));
+                    boolean active = nextKey.equals(d.optString("key", ""));
+                    expanded.setInt(chipIds[i], "setBackgroundResource",
+                        active ? R.drawable.wird_chip_active_bg : R.drawable.wird_chip_bg);
+                }
+            }
+            return new RemoteViews[]{compact, expanded};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Refreshes (or cancels) the pinned next-prayer notification. */
     public static void refreshPinned(Context ctx) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -285,7 +346,7 @@ public final class NotifyStore {
         long at = current.optLong("at", now);
         String title = "الصلاة القادمة: " + name + (timeText.isEmpty() ? "" : " — " + timeText);
         String body = "المتبقي حتى " + name + (city.isEmpty() ? "" : " في " + city);
-        Notification n = baseBuilder(ctx, CH_PINNED, "prayer", PINNED_ID)
+        NotificationCompat.Builder builder = baseBuilder(ctx, CH_PINNED, "prayer", PINNED_ID)
             .setContentTitle(title)
             .setContentText(body)
             .setOngoing(true)
@@ -295,11 +356,32 @@ public final class NotifyStore {
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .build();
+            .setCategory(NotificationCompat.CATEGORY_STATUS);
+        RemoteViews[] views = buildPinnedViews(ctx, current);
+        if (views != null) {
+            builder.setCustomContentView(views[0])
+                .setCustomBigContentView(views[1]);
+        }
         try {
-            nm.notify(PINNED_ID, n);
-        } catch (Exception ignored) {}
+            nm.notify(PINNED_ID, builder.build());
+        } catch (Exception e) {
+            // OEM rejected the custom view: fall back to the standard look.
+            try {
+                Notification fallback = baseBuilder(ctx, CH_PINNED, "prayer", PINNED_ID)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(true)
+                    .setWhen(at)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+                    .setPriority(NotificationCompat.PRIORITY_LOW)
+                    .setCategory(NotificationCompat.CATEGORY_STATUS)
+                    .build();
+                nm.notify(PINNED_ID, fallback);
+            } catch (Exception ignored) {}
+        }
     }
 
     public static void cancelPinned(Context ctx) {

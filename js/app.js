@@ -52,13 +52,19 @@
 
   function syncThemeIcons(theme) {
     const iconName = theme === 'dark' ? 'sun' : 'moon';
-    const label = theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الليلي';
+    const label = theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي';
     document.querySelectorAll('[data-theme-toggle-btn]').forEach((btn) => {
       const iconHost = btn.querySelector('[data-theme-icon]');
-      const textHost = btn.querySelector('[data-theme-label]');
       if (iconHost) iconHost.innerHTML = WIRD.UI.icon(iconName);
-      if (textHost) textHost.textContent = label;
     });
+    document.querySelectorAll('[data-theme-label]').forEach((textHost) => {
+      textHost.textContent = label;
+    });
+    // Playful stickman pills stay in sync wherever they are mounted.
+    WIRD.ThemeToggle?.mountAll?.();
+    WIRD.ThemeToggle?.syncAll?.(theme);
+    const darkSwitch = document.getElementById('setting-dark-mode');
+    if (darkSwitch) darkSwitch.checked = theme === 'dark';
   }
 
   function openMoreMenuModal() {
@@ -363,6 +369,7 @@
 
   function init() {
     const state = WIRD.Store.getState();
+    WIRD.ThemeToggle?.mountAll?.();
     applyTheme(state.theme || 'light', { skipStore: true, skipSync: true });
     bindNavigation();
     setupPWA();

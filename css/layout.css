@@ -645,3 +645,10 @@
     display: none;
   }
 }
+
+/* Theme pill in the mobile header: keep brand on one line */
+.header-app-name { white-space: nowrap; }
+@media (max-width: 460px) {
+  .header-app-name { font-size: 0.95rem; }
+  .header-actions { gap: 4px; }
+}

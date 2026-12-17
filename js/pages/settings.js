@@ -62,10 +62,7 @@
             <h4>الوضع الليلي (Dark Mode)</h4>
             <p>مريح للعين في الإضاءة المنخفضة مع حفظ اختيارك تلقائياً</p>
           </div>
-          <label class="switch" aria-label="تفعيل الوضع الليلي">
-            <input type="checkbox" id="setting-dark-mode" ${isDark ? 'checked' : ''} />
-            <span class="switch-slider"></span>
-          </label>
+          ${WIRD.ThemeToggle ? WIRD.ThemeToggle.markup(128, 56) : ''}
         </div>
 
         <!-- Haptic Vibration -->
@@ -296,6 +293,7 @@
       </div>
     `;
 
+    WIRD.ThemeToggle?.mountAll?.(root);
     root.querySelector('#settings-open-account-btn')?.addEventListener('click', () => WIRD.Router.navigate('account'));
     root.querySelector('#settings-open-admin-btn')?.addEventListener('click', () => WIRD.Router.navigate('admin'));
     root.querySelector('#settings-open-prayer-btn')?.addEventListener('click', () => WIRD.Router.navigate('prayer'));

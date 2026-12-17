@@ -111,6 +111,11 @@
           asrMethodId: pState.asrMethodId
         });
 
+        const dayTimes = FIVE_PRAYERS.map((key) => {
+          const meta = (WIRD.PRAYER_META || []).find((m) => m.key === key);
+          return { key, name: meta?.name || key, timeText: calc.formatted12[key] || '' };
+        });
+
         FIVE_PRAYERS.forEach((key, idx) => {
           const pMins = calc.minutes[key];
           if (pMins === null || pMins === undefined) return;
@@ -121,7 +126,7 @@
           adhanTimesMs.push(adhanMs);
 
           if (pinnedEnabled && adhanMs > nowMs) {
-            pinnedStates.push({ name: fullName, at: adhanMs, timeText: time12, city: city.name });
+            pinnedStates.push({ name: fullName, shortName: meta?.name || key, key, icon: meta?.icon || 'sun', at: adhanMs, timeText: time12, city: city.name, day: dayTimes });
             alarms.push({
               id: 30000 + d * 10 + idx,
               at: adhanMs + 30000,

@@ -5,7 +5,7 @@
    for every page and asset.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.5.0';
+const CACHE_VERSION = 'wird-cache-v1.5.2';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 
@@ -48,6 +48,7 @@ const APP_SHELL_ASSETS = [
   './js/core/native-bridge.js',
   './js/core/router.js',
   './js/components/ui.js',
+  './js/components/theme-toggle.js',
   './js/components/reminders.js',
   './js/components/quran-audio.js',
   './js/components/quran-listen-audio.js',
