@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
@@ -330,6 +331,11 @@ public final class NotifyStore {
             String timeText = current.optString("timeText", "");
             String city = current.optString("city", "");
             long at = current.optLong("at", System.currentTimeMillis());
+            // Chronometer base is in SystemClock.elapsedRealtime() time, NOT
+            // epoch millis: passing `at` directly made the countdown show
+            // ~499171 hours. Convert: base = elapsedRealtime + remaining.
+            long remainingMs = Math.max(0L, at - System.currentTimeMillis());
+            long chronoBase = SystemClock.elapsedRealtime() + remainingMs;
             int icon = pinnedIconRes(current.optString("icon", "sun"));
             String pkg = ctx.getPackageName();
 
@@ -338,7 +344,7 @@ public final class NotifyStore {
             compact.setTextViewText(R.id.pinned_title, "القادمة: " + name);
             compact.setTextViewText(R.id.pinned_subtitle,
                 "الوقت: " + timeText + (city.isEmpty() ? "" : " - " + city));
-            compact.setChronometer(R.id.pinned_countdown, at, null, true);
+            compact.setChronometer(R.id.pinned_countdown, chronoBase, null, true);
             compact.setChronometerCountDown(R.id.pinned_countdown, true);
 
             RemoteViews expanded = new RemoteViews(pkg, R.layout.notification_pinned_expanded);
@@ -346,7 +352,7 @@ public final class NotifyStore {
             expanded.setTextViewText(R.id.pinned_big_name, name);
             expanded.setTextViewText(R.id.pinned_big_time, "الوقت: " + timeText);
             expanded.setTextViewText(R.id.pinned_city, city);
-            expanded.setChronometer(R.id.pinned_big_countdown, at, null, true);
+            expanded.setChronometer(R.id.pinned_big_countdown, chronoBase, null, true);
             expanded.setChronometerCountDown(R.id.pinned_big_countdown, true);
 
             JSONArray day = current.optJSONArray("day");

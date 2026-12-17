@@ -30,7 +30,7 @@
 
         <TextView
             android:id="@+id/pinned_title"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
@@ -41,7 +41,7 @@
 
         <TextView
             android:id="@+id/pinned_subtitle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
