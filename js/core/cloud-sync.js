@@ -143,6 +143,7 @@
       tracker_state: clone(WIRD.PrayerStore?.getTrackerState?.() || {}),
       features_state: clone(WIRD.FeaturesStore?.getState?.() || {}),
       daily_dua_date: getDailyDuaDate(),
+      profile_avatar: clone(WIRD.Auth?.getLocalAvatarRecord?.() || null),
       schema_version: 1,
       client_updated_at: new Date().toISOString()
     };
@@ -192,6 +193,9 @@
     if (typeof bundle.daily_dua_date === 'string') {
       setDailyDuaDateFromCloud(bundle.daily_dua_date);
     }
+    if ('profile_avatar' in bundle && WIRD.Auth?.applyLocalAvatarRecord) {
+      WIRD.Auth.applyLocalAvatarRecord(bundle.profile_avatar || null);
+    }
     const nextTheme = bundle.app_state?.theme === 'dark' ? 'dark' : 'light';
     if (WIRD.App?.applyTheme) {
       WIRD.App.applyTheme(nextTheme, { skipStore: true, skipSync: true });
@@ -209,6 +213,7 @@
     const tracker = b.tracker_state || {};
     const features = b.features_state || {};
 
+    if (b.profile_avatar?.dataUrl) return true;
     if (app.theme === 'dark') return true;
     if (Number(app.tasbih?.totalAllTime || 0) > 0 || Number(app.tasbih?.currentCount || 0) > 0) return true;
     if (Array.isArray(app.tasbih?.customPhrases) && app.tasbih.customPhrases.length > 0) return true;
@@ -940,7 +945,9 @@
       clearTimeout(pushTimer);
       pushTimer = null;
     }
-    if (!WIRD.Auth?.canEnterApp?.()) return;
+    // Guests accumulate local changes (dirty) but never sync until sign-in,
+    // where syncOnLogin merges/uploads them through the existing flow.
+    if (!WIRD.Auth?.isAuthenticated?.()) return;
     if (pendingRemoteConflict) return;
     if (!isOnline()) {
       notify();
@@ -1034,6 +1041,7 @@
     hasMeaningfulLocalData,
     smartMergeBundles,
     buildActivitySummary,
-    getPreSyncBackup
+    getPreSyncBackup,
+    savePreSyncBackup
   };
 })(window);

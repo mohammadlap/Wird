@@ -3,8 +3,7 @@
    ========================================================================== */
 
 body.is-auth-locked .app-shell,
-body.is-auth-locked .bottom-nav,
-body.is-auth-locked .daily-dua-backdrop {
+body.is-auth-locked .bottom-nav {
   display: none !important;
 }
 
@@ -91,9 +90,28 @@ body.is-auth-locked .daily-dua-backdrop {
 
 .auth-brand-subtitle {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  line-height: 1.55;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.auth-feature-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.auth-feature-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft-grad);
+  border: 1px solid var(--border-accent);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .auth-mode-tabs {
@@ -190,7 +208,7 @@ body.is-auth-locked .daily-dua-backdrop {
 }
 
 .auth-password-wrap .input-field {
-  padding-inline-end: 44px;
+  padding-inline-end: 50px;
 }
 
 .auth-eye-btn {
@@ -200,8 +218,8 @@ body.is-auth-locked .daily-dua-backdrop {
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -273,9 +291,9 @@ body.is-auth-locked .daily-dua-backdrop {
 .auth-footnote {
   margin: 14px 0 0;
   text-align: center;
-  font-size: 0.77rem;
+  font-size: 0.79rem;
   line-height: 1.65;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Account Page Styles */
@@ -348,8 +366,32 @@ body.is-auth-locked .daily-dua-backdrop {
 
 @media (max-width: 440px) {
   .auth-gate-card {
-    padding: 20px 16px;
+    padding: 18px 16px;
     border-radius: var(--radius-lg);
+  }
+
+  .auth-brand-hero {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .auth-brand-logo {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    padding: 8px;
+  }
+
+  .auth-form {
+    gap: 10px;
+  }
+
+  .auth-mode-tabs {
+    margin-bottom: 12px;
+  }
+
+  .auth-divider {
+    margin: 11px 0;
   }
 }
 
@@ -1422,4 +1464,202 @@ body.is-auth-locked .daily-dua-backdrop {
   .adm-toolbar-row {
     grid-template-columns: 1fr;
   }
+}
+
+/* Guest entry, legal links & password strength (second pass) */
+.auth-guest-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--border-accent);
+  background: var(--bg-soft-grad);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+.auth-guest-btn:hover { border-color: var(--color-berry); }
+.auth-guest-btn:active { transform: scale(0.985); }
+.auth-guest-note {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.79rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.auth-legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 10px;
+}
+.auth-legal-links button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 2px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-berry-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+[data-theme="dark"] .auth-legal-links button { color: var(--color-berry-light); }
+
+.pwd-strength { margin-top: 8px; }
+.pwd-strength-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  overflow: hidden;
+}
+.pwd-strength-bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--color-danger);
+  transition: width var(--transition-base), background-color var(--transition-base);
+}
+.pwd-strength[data-score="2"] .pwd-strength-bar { background: var(--color-warning); }
+.pwd-strength[data-score="3"] .pwd-strength-bar { background: #7BA05B; }
+.pwd-strength[data-score="4"] .pwd-strength-bar { background: var(--color-success); }
+.pwd-strength-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.pwd-strength-label { color: var(--text-primary); }
+
+.modal-dialog--legal { max-width: 560px; }
+.legal-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+}
+.legal-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 9px 12px;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.legal-tab.is-active {
+  background: var(--bg-primary-grad);
+  color: var(--text-on-brand);
+}
+.legal-copy {
+  max-height: 55dvh;
+  overflow: auto;
+  padding-inline-end: 4px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+.legal-copy h3 {
+  margin: 16px 0 4px;
+  color: var(--text-primary);
+  font-size: 0.98rem;
+}
+.legal-copy p { margin: 0 0 8px; }
+
+.guest-account-hero { text-align: center; }
+
+/* ---- Profile picture ---- */
+.acc-avatar-button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  min-width: 64px;
+  min-height: 64px;
+}
+.acc-avatar-button:focus-visible {
+  outline: 3px solid var(--color-berry);
+  outline-offset: 3px;
+}
+.acc-avatar-camera {
+  position: absolute;
+  bottom: -2px;
+  inset-inline-start: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg-primary-grad);
+  color: var(--text-on-brand);
+  border: 2px solid var(--bg-surface);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-xs);
+}
+.acc-avatar-camera svg { width: 13px; height: 13px; }
+.acc-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.guest-account-hero .acc-avatar-actions { justify-content: center; }
+.acc-avatar-actions .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
+.acc-avatar-actions .btn svg { width: 16px; height: 16px; }
+.acc-avatar-remove { color: var(--color-danger); }
+.acc-avatar-preview { text-align: center; margin-bottom: 14px; }
+.acc-avatar-preview img {
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0 auto 10px;
+  border: 3px solid var(--border-accent);
+  box-shadow: var(--shadow-md);
+}
+.acc-avatar-preview p { margin: 0; font-size: 0.84rem; color: var(--text-secondary); }
+.header-account-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border-accent);
+}
+#header-account-btn .header-account-avatar { width: 30px; height: 30px; }
+.identity-avatar-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border-accent);
+  flex-shrink: 0;
+}
+.wird-sheet-tile-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .acc-avatar-button .acc-avatar-circle { transition: transform var(--transition-fast); }
+  .acc-avatar-button:active .acc-avatar-circle { transform: scale(0.96); }
 }

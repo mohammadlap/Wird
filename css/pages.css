@@ -768,10 +768,10 @@
 
 .tasbih-controls-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
 }
 
 .tasbih-ctrl-btn {
@@ -1216,4 +1216,14 @@
   width: 24px;
   height: 24px;
   color: var(--color-berry);
+}
+
+.tasbih-keyboard-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+@media (hover: none) and (pointer: coarse) {
+  .tasbih-keyboard-hint { display: none; }
 }

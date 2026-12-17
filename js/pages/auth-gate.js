@@ -55,6 +55,7 @@
         <button type="button" class="auth-link-btn" id="auth-switch-other-btn" style="text-align:center;margin-top:4px;">
           استخدام بريد إلكتروني آخر
         </button>
+        ${renderGuestEntry()}
       </div>
     `;
   }
@@ -87,9 +88,13 @@
             <button type="button" class="auth-eye-btn" data-toggle-pwd aria-label="إظهار أو إخفاء كلمة المرور">${EYE_SVG}</button>
           </div>
         </div>
+        ${WIRD.UI.passwordStrengthHtml('auth-rec-strength')}
         <div class="input-group">
           <label class="input-label" for="auth-rec-pwd2">تأكيد كلمة المرور الجديدة</label>
-          <input type="${inputType}" id="auth-rec-pwd2" class="input-field" minlength="6" required autocomplete="new-password" placeholder="أعد كتابة كلمة المرور" />
+          <div class="auth-password-wrap">
+            <input type="${inputType}" id="auth-rec-pwd2" class="input-field" minlength="6" required autocomplete="new-password" placeholder="أعد كتابة كلمة المرور" />
+            <button type="button" class="auth-eye-btn" data-toggle-pwd aria-label="إظهار أو إخفاء كلمة المرور">${EYE_SVG}</button>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary auth-submit-btn" ${busy ? 'disabled' : ''}>
           ${busy ? 'جاري الحفظ...' : 'حفظ كلمة المرور الجديدة'}
@@ -106,7 +111,7 @@
       <form class="auth-form" id="auth-forgot-form">
         <div class="input-group">
           <label class="input-label" for="auth-forgot-email">البريد الإلكتروني</label>
-          <input type="email" id="auth-forgot-email" class="input-field" required autocomplete="email" placeholder="example@email.com" dir="ltr" />
+          <input type="email" inputmode="email" autocapitalize="none" spellcheck="false" id="auth-forgot-email" class="input-field" required autocomplete="email" placeholder="example@email.com" dir="ltr" />
         </div>
         <button type="submit" class="btn btn-primary auth-submit-btn" ${busy ? 'disabled' : ''}>
           ${busy ? 'جاري الإرسال...' : 'إرسال رابط الاستعادة'}
@@ -124,8 +129,8 @@
 
     return `
       <div class="auth-mode-tabs" role="tablist" aria-label="تسجيل الدخول أو إنشاء حساب">
-        <button type="button" class="auth-mode-tab ${!isSignup ? 'is-active' : ''}" data-auth-tab="login">تسجيل الدخول</button>
-        <button type="button" class="auth-mode-tab ${isSignup ? 'is-active' : ''}" data-auth-tab="signup">إنشاء حساب</button>
+        <button type="button" role="tab" aria-selected="${!isSignup}" class="auth-mode-tab ${!isSignup ? 'is-active' : ''}" data-auth-tab="login">تسجيل الدخول</button>
+        <button type="button" role="tab" aria-selected="${isSignup}" class="auth-mode-tab ${isSignup ? 'is-active' : ''}" data-auth-tab="signup">إنشاء حساب</button>
       </div>
 
       <button type="button" class="auth-google-btn" id="auth-google-btn" ${busy ? 'disabled' : ''}>
@@ -143,7 +148,7 @@
           </div>
           <div class="input-group">
             <label class="input-label" for="auth-signup-email">البريد الإلكتروني</label>
-            <input type="email" id="auth-signup-email" class="input-field" required autocomplete="email" placeholder="name@example.com" dir="ltr" />
+            <input type="email" inputmode="email" autocapitalize="none" spellcheck="false" id="auth-signup-email" class="input-field" required autocomplete="email" placeholder="name@example.com" dir="ltr" />
           </div>
           <div class="input-group">
             <label class="input-label" for="auth-signup-pwd">كلمة المرور</label>
@@ -152,9 +157,13 @@
               <button type="button" class="auth-eye-btn" data-toggle-pwd aria-label="إظهار أو إخفاء كلمة المرور">${EYE_SVG}</button>
             </div>
           </div>
+          ${WIRD.UI.passwordStrengthHtml('auth-signup-strength')}
           <div class="input-group">
             <label class="input-label" for="auth-signup-pwd2">تأكيد كلمة المرور</label>
-            <input type="${inputType}" id="auth-signup-pwd2" class="input-field" minlength="6" required autocomplete="new-password" placeholder="أعد إدخال كلمة المرور" />
+            <div class="auth-password-wrap">
+              <input type="${inputType}" id="auth-signup-pwd2" class="input-field" minlength="6" required autocomplete="new-password" placeholder="أعد إدخال كلمة المرور" />
+              <button type="button" class="auth-eye-btn" data-toggle-pwd aria-label="إظهار أو إخفاء كلمة المرور">${EYE_SVG}</button>
+            </div>
           </div>
           <button type="submit" class="btn btn-primary auth-submit-btn" ${busy ? 'disabled' : ''}>
             ${busy ? 'جاري إنشاء الحساب...' : 'إنشاء الحساب'}
@@ -164,7 +173,7 @@
         <form class="auth-form" id="auth-login-form">
           <div class="input-group">
             <label class="input-label" for="auth-login-email">البريد الإلكتروني</label>
-            <input type="email" id="auth-login-email" class="input-field" required autocomplete="email" placeholder="name@example.com" dir="ltr" />
+            <input type="email" inputmode="email" autocapitalize="none" spellcheck="false" id="auth-login-email" class="input-field" required autocomplete="email" placeholder="name@example.com" dir="ltr" />
           </div>
           <div class="input-group">
             <label class="input-label" for="auth-login-pwd">كلمة المرور</label>
@@ -184,17 +193,26 @@
     `;
   }
 
+  function renderGuestEntry() {
+    return `
+      <button type="button" class="auth-guest-btn" id="auth-guest-btn" ${busy ? 'disabled' : ''}>
+        المتابعة كضيف دون حساب
+      </button>
+      <p class="auth-guest-note">استخدم المسبحة والأذكار وكل أقسام التطبيق فوراً. بياناتك تبقى على هذا الجهاز، ويمكنك تسجيل الدخول لاحقاً للمزامنة دون فقدانها.</p>
+    `;
+  }
+
   function render() {
     const root = document.getElementById('auth-gate-root');
     if (!root) return;
 
     const authState = WIRD.Auth?.getState?.() || { status: 'loading' };
-    const isAuthed = authState.status === 'authenticated';
+    const canEnter = authState.status === 'authenticated' || authState.status === 'guest';
 
-    document.body.classList.toggle('is-auth-locked', !isAuthed);
-    root.hidden = isAuthed;
+    document.body.classList.toggle('is-auth-locked', !canEnter);
+    root.hidden = canEnter;
 
-    if (isAuthed) {
+    if (canEnter) {
       root.innerHTML = '';
       return;
     }
@@ -246,7 +264,12 @@
         <div class="auth-brand-hero">
           <div class="auth-brand-logo"><img src="./assets/icons/logo.svg" alt="شعار وِرد" /></div>
           <h1 class="auth-brand-title">وِرد | WIRD</h1>
-          <p class="auth-brand-subtitle">طريقك إلى الطمأنينة — سجل دخولك للمتابعة مع حفظ بياناتك محلياً والعمل دون إنترنت بعد الدخول الأول</p>
+          <p class="auth-brand-subtitle">طريقك إلى الطمأنينة — ابدأ فوراً كضيف أو سجل دخولك للمزامنة، مع حفظ بياناتك محلياً والعمل دون إنترنت</p>
+          <div class="auth-feature-chips" aria-label="مزايا التطبيق">
+            <span class="auth-feature-chip">مسبحة ذكية</span>
+            <span class="auth-feature-chip">أذكار يومية</span>
+            <span class="auth-feature-chip">يعمل دون إنترنت</span>
+          </div>
         </div>
 
         ${effectiveAlert && authState.status !== 'awaiting_confirmation' && authState.status !== 'disabled' ? `
@@ -255,9 +278,15 @@
 
         ${innerHtml}
 
+        ${authState.status === 'unauthenticated' && activeTab !== 'forgot' ? renderGuestEntry() : ''}
+
         <p class="auth-footnote">
           بياناتك وأورادك الحالية المحفوظة على هذا الجهاز تبقى محفوظة بالكامل دون حذف.
         </p>
+        <div class="auth-legal-links">
+          <button type="button" data-legal-open="privacy">الخصوصية</button>
+          <button type="button" data-legal-open="terms">شروط الاستخدام</button>
+        </div>
       </section>
     `;
 
@@ -265,6 +294,29 @@
   }
 
   function bindEvents(root) {
+    root.querySelector('#auth-guest-btn')?.addEventListener('click', () => {
+      noticeMsg = '';
+      const res = WIRD.Auth.enterAsGuest();
+      if (res?.ok) {
+        WIRD.Notify?.toast?.('أهلاً بك في وِرد. بياناتك محفوظة على هذا الجهاز، وسجل الدخول متى شئت للمزامنة.', 'success', 4200);
+        WIRD.Router?.navigate?.('home');
+      }
+      render();
+    });
+
+    root.querySelectorAll('[data-legal-open]').forEach((btn) => {
+      btn.addEventListener('click', () => WIRD.UI.openLegalModal(btn.getAttribute('data-legal-open')));
+    });
+
+    WIRD.UI.bindPasswordStrength(
+      root.querySelector('#auth-signup-pwd'),
+      root.querySelector('#auth-signup-strength')
+    );
+    WIRD.UI.bindPasswordStrength(
+      root.querySelector('#auth-rec-pwd'),
+      root.querySelector('#auth-rec-strength')
+    );
+
     root.querySelector('#auth-theme-toggle-btn')?.addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       WIRD.App?.applyTheme?.(current === 'dark' ? 'light' : 'dark');
@@ -282,8 +334,11 @@
 
     root.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        // Toggle in place so typed values are not lost by a re-render.
         showPassword = !showPassword;
-        render();
+        root.querySelectorAll('.auth-password-wrap .input-field').forEach((input) => {
+          input.type = showPassword ? 'text' : 'password';
+        });
       });
     });
 

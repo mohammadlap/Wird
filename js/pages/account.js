@@ -48,6 +48,151 @@
     return src.charAt(0).toUpperCase();
   }
 
+  const CAMERA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+
+  function avatarButtonHtml(displayName, initial) {
+    const avatarUrl = WIRD.Auth.getDisplayAvatarUrl?.() || null;
+    return `
+      <button type="button" class="acc-avatar-button" data-avatar-change
+        aria-label="تغيير الصورة الشخصية" title="تغيير الصورة الشخصية">
+        <span class="acc-avatar-circle">
+          ${avatarUrl
+            ? `<img src="${WIRD.Arabic.escapeHtml(avatarUrl)}" alt="الصورة الشخصية لـ ${WIRD.Arabic.escapeHtml(displayName)}" />`
+            : `<span aria-hidden="true">${WIRD.Arabic.escapeHtml(initial)}</span>`}
+        </span>
+        <span class="acc-avatar-camera" aria-hidden="true">${CAMERA_SVG}</span>
+      </button>
+      <input type="file" data-avatar-file accept="image/jpeg,image/png,image/webp,image/gif,image/*"
+        class="sr-only" aria-label="اختر صورة شخصية" tabindex="-1" />
+    `;
+  }
+
+  function avatarActionsHtml() {
+    const hasCustom = Boolean(WIRD.Auth.hasCustomAvatar?.());
+    return `
+      <div class="acc-avatar-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-avatar-change>${CAMERA_SVG}<span>تغيير الصورة</span></button>
+        ${hasCustom ? '<button type="button" class="btn btn-ghost btn-sm acc-avatar-remove" data-avatar-remove>إزالة الصورة</button>' : ''}
+      </div>
+    `;
+  }
+
+  async function processAvatarFile(file) {
+    if (!file) return null;
+    if (!/^image\//.test(file.type || '')) {
+      throw new Error('اختر ملف صورة صالحاً (JPG أو PNG أو WebP).');
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      throw new Error('الصورة كبيرة جداً، اختر صورة أصغر من 10 ميغابايت.');
+    }
+    let bitmap = null;
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      if (typeof createImageBitmap === 'function') {
+        try { bitmap = await createImageBitmap(file); } catch (_) { bitmap = null; }
+      }
+      const img = bitmap || await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('تعذر قراءة هذه الصورة، جرّب صيغة JPG أو PNG.'));
+        el.src = objectUrl;
+      });
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      if (!srcW || !srcH) throw new Error('تعذر قراءة أبعاد الصورة.');
+      const side = Math.min(srcW, srcH);
+      const sx = Math.round((srcW - side) / 2);
+      const sy = Math.round((srcH - side) / 2);
+      // 256px square, stepping quality/size down until comfortably small.
+      for (const [size, quality] of [[256, 0.82], [256, 0.68], [192, 0.72], [160, 0.65]]) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#F7F0EA';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        let dataUrl = canvas.toDataURL('image/webp', quality);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', quality);
+        }
+        if (dataUrl.length <= 120000) return dataUrl;
+      }
+      throw new Error('تعذر ضغط الصورة بما يكفي، جرّب صورة أبسط أو أصغر.');
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      if (bitmap?.close) bitmap.close();
+    }
+  }
+
+  function openAvatarPreview(dataUrl) {
+    WIRD.UI.openModal({
+      title: 'معاينة الصورة الشخصية',
+      bodyHtml: `
+        <div class="acc-avatar-preview">
+          <img src="${dataUrl}" alt="معاينة الصورة الشخصية الجديدة" />
+          <p>ستُقصّ الصورة مربعة وتُضغط تلقائياً قبل الحفظ.</p>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="avatar-preview-cancel">إلغاء</button>
+          <button type="button" class="btn btn-primary btn-sm" id="avatar-preview-save">حفظ الصورة</button>
+        </div>
+      `,
+      onMount: () => {
+        document.getElementById('avatar-preview-cancel')?.addEventListener('click', WIRD.UI.closeModal);
+        document.getElementById('avatar-preview-save')?.addEventListener('click', async (e) => {
+          e.currentTarget.disabled = true;
+          const res = await WIRD.Auth.setProfileAvatar(dataUrl);
+          if (!res.ok) {
+            WIRD.Notify.toast(res.error || 'تعذر حفظ الصورة', 'warning');
+            e.currentTarget.disabled = false;
+            return;
+          }
+          WIRD.UI.closeModal();
+          WIRD.Notify.toast(
+            res.synced
+              ? 'تم حفظ صورتك الشخصية ومزامنتها مع حسابك'
+              : 'تم حفظ صورتك الشخصية على هذا الجهاز',
+            'success'
+          );
+          render();
+        });
+      }
+    });
+  }
+
+  function bindAvatarControls(root) {
+    const fileInput = root.querySelector('[data-avatar-file]');
+    root.querySelectorAll('[data-avatar-change]').forEach((btn) => {
+      btn.addEventListener('click', () => fileInput?.click());
+    });
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) return;
+      try {
+        const dataUrl = await processAvatarFile(file);
+        if (dataUrl) openAvatarPreview(dataUrl);
+      } catch (err) {
+        WIRD.Notify.toast(err?.message || 'تعذر استخدام هذه الصورة', 'warning');
+      }
+    });
+    root.querySelector('[data-avatar-remove]')?.addEventListener('click', () => {
+      WIRD.UI.confirmModal({
+        title: 'إزالة الصورة الشخصية',
+        message: 'ستُزال صورتك التي عيّنتها وتعود الصورة الافتراضية. هل تتابع؟',
+        confirmLabel: 'إزالة الصورة',
+        danger: true,
+        onConfirm: async () => {
+          await WIRD.Auth.removeProfileAvatar();
+          WIRD.Notify.toast('تمت إزالة الصورة الشخصية');
+          render();
+        }
+      });
+    });
+  }
+
+
   function openEditNameModal(currentName) {
     WIRD.UI.openModal({
       title: 'تعديل الاسم الظاهر',
@@ -101,6 +246,7 @@
             <label class="input-label" for="account-new-pwd">كلمة المرور الجديدة</label>
             <input type="password" id="account-new-pwd" class="input-field" minlength="6" required autocomplete="new-password" placeholder="6 أحرف على الأقل" />
           </div>
+          ${WIRD.UI.passwordStrengthHtml('account-pwd-strength')}
           <div class="input-group">
             <label class="input-label" for="account-new-pwd2">تأكيد كلمة المرور الجديدة</label>
             <input type="password" id="account-new-pwd2" class="input-field" minlength="6" required autocomplete="new-password" placeholder="أعد إدخال كلمة المرور" />
@@ -112,6 +258,10 @@
         </form>
       `,
       onMount: () => {
+        WIRD.UI.bindPasswordStrength(
+          document.getElementById('account-new-pwd'),
+          document.getElementById('account-pwd-strength')
+        );
         document.getElementById('account-pwd-cancel')?.addEventListener('click', WIRD.UI.closeModal);
         document.getElementById('account-password-form')?.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -210,11 +360,60 @@
     });
   }
 
+  function renderGuest(root) {
+    root.innerHTML = `
+      <section class="section-header" style="margin-bottom:14px;">
+        <div>
+          <h1 class="section-title">${WIRD.UI.icon('star')} <span>الحساب</span></h1>
+        </div>
+      </section>
+      <div class="acc-stack">
+        <section class="acc-hero-card guest-account-hero">
+          <div class="acc-avatar-wrap" style="margin:0 auto 10px;">
+            ${avatarButtonHtml('ضيف وِرد', 'ض')}
+          </div>
+          <h2 style="margin:0 0 6px;">أنت تستخدم وِرد كضيف</h2>
+          ${avatarActionsHtml()}
+          <p style="margin:0;color:var(--text-secondary);line-height:1.7;">
+            كل أقسام التطبيق متاحة لك، وبياناتك محفوظة على هذا الجهاز فقط.
+            سجل الدخول متى شئت لمزامنة أورادك وتقدمك بين أجهزتك، وستبقى بياناتك الحالية محفوظة وتندمج بأمان.
+          </p>
+          <button type="button" class="acc-cta-plum" id="guest-signin-btn" style="margin-top:16px;">
+            <span>تسجيل الدخول أو إنشاء حساب</span>
+          </button>
+        </section>
+        <h3 class="acc-group-title">الخصوصية والشروط</h3>
+        <section class="acc-group-card">
+          <button type="button" class="acc-list-row" data-legal-open="privacy">
+            <span class="acc-list-row-copy"><strong>الخصوصية</strong><small>كيف تُحفظ بياناتك محلياً وسحابياً</small></span>
+            <span class="acc-list-chevron" aria-hidden="true">‹</span>
+          </button>
+          <button type="button" class="acc-list-row" data-legal-open="terms">
+            <span class="acc-list-row-copy"><strong>شروط الاستخدام</strong><small>شروط بسيطة وواضحة</small></span>
+            <span class="acc-list-chevron" aria-hidden="true">‹</span>
+          </button>
+        </section>
+      </div>
+    `;
+    bindAvatarControls(root);
+    root.querySelector('#guest-signin-btn')?.addEventListener('click', () => {
+      WIRD.Auth.exitGuestToSignIn();
+      WIRD.Pages.AuthGate?.render?.();
+    });
+    root.querySelectorAll('[data-legal-open]').forEach((btn) => {
+      btn.addEventListener('click', () => WIRD.UI.openLegalModal(btn.getAttribute('data-legal-open')));
+    });
+  }
+
   function render() {
     const root = document.getElementById('page-account');
     if (!root) return;
 
     const authState = WIRD.Auth?.getState?.();
+    if (authState?.status === 'guest') {
+      renderGuest(root);
+      return;
+    }
     if (!authState || authState.status !== 'authenticated') {
       WIRD.Pages.AuthGate?.render?.();
       return;
@@ -256,11 +455,7 @@
         <section class="acc-hero-card">
           <div class="acc-hero-top">
             <div class="acc-avatar-wrap">
-              <div class="acc-avatar-circle" aria-hidden="true">
-                ${p.avatar_url
-                  ? `<img src="${WIRD.Arabic.escapeHtml(p.avatar_url)}" alt="${WIRD.Arabic.escapeHtml(displayName)}" />`
-                  : `<span>${WIRD.Arabic.escapeHtml(getInitial(displayName, email))}</span>`}
-              </div>
+              ${avatarButtonHtml(displayName, getInitial(displayName, email))}
               <span class="acc-avatar-badge" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </span>
@@ -278,6 +473,7 @@
             </div>
           </div>
 
+          ${avatarActionsHtml()}
           <div class="acc-meta-strip">
             <div>الحالة: <strong>${p.status === 'disabled' ? 'معطّل' : 'نشط'}</strong></div>
             <div>المزامنة: <strong>${WIRD.Arabic.escapeHtml(syncInfo.short)}</strong></div>
@@ -388,6 +584,18 @@
           </button>
         </section>
 
+        <h3 class="acc-group-title">الخصوصية والشروط</h3>
+        <section class="acc-group-card">
+          <button type="button" class="acc-list-row" data-legal-open="privacy">
+            <span class="acc-list-row-copy"><strong>الخصوصية</strong><small>كيف تُحفظ بياناتك محلياً وسحابياً</small></span>
+            <span class="acc-list-chevron" aria-hidden="true">‹</span>
+          </button>
+          <button type="button" class="acc-list-row" data-legal-open="terms">
+            <span class="acc-list-row-copy"><strong>شروط الاستخدام</strong><small>شروط بسيطة وواضحة</small></span>
+            <span class="acc-list-chevron" aria-hidden="true">‹</span>
+          </button>
+        </section>
+
         <!-- Sign Out -->
         <button type="button" class="acc-signout-bar" id="account-signout-btn">
           <span>تسجيل الخروج</span>
@@ -395,6 +603,7 @@
       </div>
     `;
 
+    bindAvatarControls(root);
     root.querySelector('#account-open-admin-btn')?.addEventListener('click', () => {
       WIRD.Router.navigate('admin');
     });
@@ -428,6 +637,10 @@
 
     root.querySelector('#account-open-feedback-row')?.addEventListener('click', () => {
       openFeedbackModal(offline);
+    });
+
+    root.querySelectorAll('[data-legal-open]').forEach((btn) => {
+      btn.addEventListener('click', () => WIRD.UI.openLegalModal(btn.getAttribute('data-legal-open')));
     });
 
     root.querySelector('#account-signout-btn')?.addEventListener('click', () => {

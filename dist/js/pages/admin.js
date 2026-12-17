@@ -264,7 +264,7 @@
       <div class="adm-search-bar-row">
         <div class="adm-search-box">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="search" id="admin-user-search" placeholder="ابحث بالاسم أو البريد الإلكتروني..." value="${WIRD.Arabic.escapeHtml(state.usersQuery)}" />
+          <input type="search" id="admin-user-search" aria-label="ابحث بالاسم أو البريد الإلكتروني" placeholder="ابحث بالاسم أو البريد الإلكتروني..." value="${WIRD.Arabic.escapeHtml(state.usersQuery)}" />
         </div>
         <button type="button" class="icon-btn" id="admin-toggle-filters-btn" title="تصفية متقدمة" aria-label="تصفية متقدمة">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
@@ -496,13 +496,13 @@
                   </div>
                   <p style="margin:0;font-size:0.86rem;color:var(--text-secondary);line-height:1.75;white-space:pre-wrap;">${WIRD.Arabic.escapeHtml(f.message)}</p>
                   <div class="admin-item-actions">
-                    <select class="select-field select-compact" data-fb-status="${WIRD.Arabic.escapeHtml(f.id)}">
+                    <select class="select-field select-compact" aria-label="حالة الرسالة" data-fb-status="${WIRD.Arabic.escapeHtml(f.id)}">
                       <option value="new" ${f.status === 'new' ? 'selected' : ''}>جديد</option>
                       <option value="in_review" ${f.status === 'in_review' ? 'selected' : ''}>قيد المراجعة</option>
                       <option value="resolved" ${f.status === 'resolved' ? 'selected' : ''}>تم الحل</option>
                       <option value="closed" ${f.status === 'closed' ? 'selected' : ''}>مغلق</option>
                     </select>
-                    <input type="text" class="input-field" style="flex:1;min-width:180px;" data-fb-note="${WIRD.Arabic.escapeHtml(f.id)}" value="${WIRD.Arabic.escapeHtml(f.admin_note || '')}" placeholder="ملاحظة أو رد الإدارة..." />
+                    <input type="text" class="input-field" style="flex:1;min-width:180px;" data-fb-note="${WIRD.Arabic.escapeHtml(f.id)}" value="${WIRD.Arabic.escapeHtml(f.admin_note || '')}" aria-label="ملاحظة أو رد الإدارة" placeholder="ملاحظة أو رد الإدارة..." />
                     <button type="button" class="btn btn-primary btn-sm" data-save-fb="${WIRD.Arabic.escapeHtml(f.id)}">حفظ</button>
                     ${isSuper ? `<button type="button" class="btn btn-danger btn-sm" data-delete-fb="${WIRD.Arabic.escapeHtml(f.id)}">حذف</button>` : ''}
                   </div>

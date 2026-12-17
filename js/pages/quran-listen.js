@@ -251,12 +251,12 @@
           <span class="search-icon">${WIRD.UI.icon('search')}</span>
           <input
             type="search"
-            id="listen-surah-search"
+            id="listen-surah-search" aria-label="ابحث باسم السورة أو رقمها"
             class="input-field"
             value="${WIRD.Arabic.escapeHtml(surahSearch)}"
             placeholder="ابحث باسم السورة أو رقمها..."
           />
-          ${surahSearch ? `<button type="button" class="search-clear-btn" id="listen-surah-clear">${WIRD.UI.icon('close')}</button>` : ''}
+          ${surahSearch ? `<button type="button" class="search-clear-btn" id="listen-surah-clear" aria-label="مسح البحث">${WIRD.UI.icon('close')}</button>` : ''}
         </div>
 
         ${surahs.length === 0 ? `

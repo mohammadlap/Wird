@@ -58,7 +58,7 @@
             </button>
           ` : ''}
         </div>
-        <div class="progress-track">
+        <div class="progress-track" role="progressbar" aria-label="تقدم القسم" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${catProgressPct}">
           <div class="progress-fill ${catProgressPct === 100 ? 'is-complete' : ''}" style="width:${catProgressPct}%"></div>
         </div>
       </section>
@@ -80,7 +80,7 @@
                   ${WIRD.UI.icon('refresh')}
                   <span>التكرار: ${repeatLabel}</span>
                 </span>
-                <button type="button" class="icon-btn ${isFav ? 'is-favorite' : ''}" data-fav-dhikr="${item.id}" title="حفظ في المفضلة" aria-label="حفظ الذكر في المفضلة">
+                <button type="button" class="icon-btn ${isFav ? 'is-favorite' : ''}" data-fav-dhikr="${item.id}" title="حفظ في المفضلة" aria-label="حفظ الذكر في المفضلة" aria-pressed="${isFav}">
                   ${isFav ? WIRD.UI.icon('heartFilled') : WIRD.UI.icon('heart')}
                 </button>
               </div>
@@ -101,7 +101,7 @@
 
               <div class="dhikr-progress-row">
                 <span class="dhikr-remaining-label">المنجز: ${WIRD.Arabic.formatNumber(done)}</span>
-                <div class="progress-track" style="flex:1;">
+                <div class="progress-track" style="flex:1;" role="progressbar" aria-label="تقدم الذكر" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
                   <div class="progress-fill ${isComplete ? 'is-complete' : ''}" style="width:${pct}%"></div>
                 </div>
                 <span class="dhikr-remaining-label">المتبقي: ${WIRD.Arabic.formatNumber(remaining)}</span>
@@ -168,6 +168,11 @@
           }
         }
         render();
+        // Restore focus after re-render: same dhikr if still tappable, else next incomplete one.
+        const nextBtn =
+          root.querySelector(`[data-tap-dhikr="${id}"]:not([disabled])`) ||
+          root.querySelector('[data-tap-dhikr]:not([disabled])');
+        nextBtn?.focus({ preventScroll: true });
       });
     });
 

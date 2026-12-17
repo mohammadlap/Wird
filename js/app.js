@@ -10,7 +10,6 @@
   const DAILY_DUA_STORAGE_KEY = 'wird_daily_dua_reminder_date';
   let deferredInstallPrompt = null;
   let dailyDuaDismissedDateMemory = '';
-  let dailyDuaEventsBound = false;
 
   function getSavedDailyDuaDate() {
     try {
@@ -33,39 +32,6 @@
     if (!opts.skipSync && WIRD.CloudSync?.markDirty) {
       WIRD.CloudSync.markDirty('dailyDua');
     }
-  }
-
-  function closeDailyDuaReminder() {
-    const backdrop = document.getElementById('daily-dua-backdrop');
-    if (!backdrop || !backdrop.classList.contains('open')) return;
-    const todayKey = WIRD.Dates.getLocalDateKey(new Date());
-    saveDailyDuaDate(todayKey);
-    backdrop.classList.remove('open');
-    backdrop.setAttribute('aria-hidden', 'true');
-  }
-
-  function openDailyDuaReminderIfNeeded() {
-    if (WIRD.Auth && !WIRD.Auth.canEnterApp()) return;
-    const backdrop = document.getElementById('daily-dua-backdrop');
-    if (!backdrop) return;
-
-    if (!dailyDuaEventsBound) {
-      dailyDuaEventsBound = true;
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) closeDailyDuaReminder();
-      });
-      document.getElementById('daily-dua-close-x')?.addEventListener('click', closeDailyDuaReminder);
-      document.getElementById('daily-dua-start-btn')?.addEventListener('click', closeDailyDuaReminder);
-    }
-
-    const todayKey = WIRD.Dates.getLocalDateKey(new Date());
-    if (getSavedDailyDuaDate() === todayKey) return;
-
-    const globalModal = document.getElementById('modal-backdrop');
-    if (globalModal?.classList.contains('open')) return;
-
-    backdrop.classList.add('open');
-    backdrop.setAttribute('aria-hidden', 'false');
   }
 
   function applyTheme(theme, opts = {}) {
@@ -97,6 +63,7 @@
 
   function openMoreMenuModal() {
     const isAdmin = Boolean(WIRD.Auth?.isAdmin?.());
+    const isGuest = Boolean(WIRD.Auth?.isGuest?.());
     const sections = [
       {
         id: 'daily',
@@ -105,9 +72,7 @@
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
         items: [
           { route: 'adhkar', title: 'الأذكار', sub: 'أذكار الصباح والمساء', icon: 'spark', tone: 'gold' },
-          { route: 'quran', title: 'القرآن الكريم', sub: 'قراءة واستماع', icon: 'book', tone: 'plum' },
           { route: 'duas', title: 'الأدعية', sub: 'أدعية مأثورة', icon: 'heart', tone: 'rose' },
-          { route: 'tasbih', title: 'المسبحة', sub: 'عداد التسبيح', icon: 'tasbihBeads', tone: 'rose' },
           { route: 'qibla', title: 'القبلة', sub: 'تحديد الاتجاه', icon: 'target', tone: 'gold' },
           { route: 'prayer', title: 'مواقيت الصلاة', sub: 'تنبيهات الأذان', icon: 'sun', tone: 'plum' },
           { route: 'quran-journey', title: 'رحلتي مع القرآن', sub: 'حفظ ومراجعة', icon: 'award', tone: 'gold' },
@@ -144,8 +109,7 @@
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
         items: [
           ...(isAdmin ? [{ route: 'admin', title: 'لوحة الإدارة', sub: 'إدارة المنصة', icon: 'settings', tone: 'gold' }] : []),
-          { route: 'account', title: 'الحساب الشخصي', sub: 'الملف والمزامنة', icon: 'star', tone: 'rose' },
-          { route: 'favorites', title: 'المفضلة', sub: 'المحفوظات', icon: 'heartFilled', tone: 'rose' },
+          { route: 'account', title: isGuest ? 'تسجيل الدخول' : 'الحساب الشخصي', sub: isGuest ? 'للمزامنة بين أجهزتك' : 'الملف والمزامنة', icon: 'star', tone: 'rose', avatar: true },
           { route: 'stats', title: 'الإحصائيات', sub: 'تتبع الإنجاز', icon: 'chart', tone: 'plum' },
           { route: 'settings', title: 'الإعدادات', sub: 'تخصيص التطبيق', icon: 'settings', tone: 'gold' },
           { route: 'search', title: 'البحث الشامل', sub: 'ابحث في المحتوى', icon: 'search', tone: 'plum' }
@@ -182,7 +146,7 @@
         <div class="wird-sheet-content">
           <div class="wird-sheet-search-wrap">
             <span class="wird-sheet-search-icon" aria-hidden="true">${WIRD.UI.icon('search')}</span>
-            <input type="search" id="more-sheet-search" class="wird-sheet-search-input" placeholder="ابحث عن قسم أو عبادة..." />
+            <input type="search" id="more-sheet-search" class="wird-sheet-search-input" placeholder="ابحث عن قسم أو عبادة..." aria-label="ابحث عن قسم أو عبادة" />
           </div>
 
           <div id="more-sheet-sections">
@@ -198,7 +162,7 @@
                 <div class="wird-sheet-grid-2">
                   ${sec.items.map((item) => `
                     <button type="button" class="wird-sheet-tile" data-more-route="${item.route}" data-search-text="${WIRD.Arabic.escapeHtml(item.title + ' ' + item.sub)}">
-                      <span class="wird-sheet-tile-ico is-${item.tone}">${WIRD.UI.icon(item.icon)}</span>
+                      <span class="wird-sheet-tile-ico is-${item.tone}">${item.avatar && WIRD.Auth?.getDisplayAvatarUrl?.() ? `<img class="wird-sheet-tile-avatar" src="${WIRD.Arabic.escapeHtml(WIRD.Auth.getDisplayAvatarUrl())}" alt="" />` : WIRD.UI.icon(item.icon)}</span>
                       <span class="wird-sheet-tile-copy">
                         <strong>${item.title}</strong>
                         <small>${item.sub}</small>
@@ -281,11 +245,6 @@
     document.getElementById('modal-close-x')?.addEventListener('click', WIRD.UI.closeModal);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        const dailyBackdrop = document.getElementById('daily-dua-backdrop');
-        if (dailyBackdrop?.classList.contains('open')) {
-          closeDailyDuaReminder();
-          return;
-        }
         WIRD.UI.closeModal();
       }
     });
@@ -322,7 +281,11 @@
     global.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      if (installBar) installBar.classList.add('visible');
+      // Respect a recent dismissal instead of nagging on every visit.
+      let dismissedAt = 0;
+      try { dismissedAt = Number(global.localStorage.getItem('wird_pwa_install_dismissed_at') || 0); } catch (_) {}
+      const dismissedRecently = dismissedAt && Date.now() - dismissedAt < 14 * 24 * 60 * 60 * 1000;
+      if (installBar && !dismissedRecently) installBar.classList.add('visible');
     });
 
     installBtn?.addEventListener('click', async () => {
@@ -337,6 +300,7 @@
     });
 
     dismissBtn?.addEventListener('click', () => {
+      try { global.localStorage.setItem('wird_pwa_install_dismissed_at', String(Date.now())); } catch (_) {}
       installBar?.classList.remove('visible');
     });
 
@@ -349,13 +313,14 @@
   function syncAccountBadge() {
     const authSt = WIRD.Auth?.getState?.();
     const isAuthed = authSt?.status === 'authenticated';
+    const isGuest = authSt?.status === 'guest';
     const offline = WIRD.Auth?.isOffline?.() || false;
     const p = authSt?.profile || {};
-    const label = p.display_name || (p.email ? p.email.split('@')[0] : '') || 'حسابي';
+    const label = isGuest ? 'ضيف — تسجيل الدخول' : p.display_name || (p.email ? p.email.split('@')[0] : '') || 'حسابي';
 
     const desktopBtn = document.getElementById('desktop-account-btn');
     if (desktopBtn) {
-      desktopBtn.style.display = isAuthed ? 'inline-flex' : 'none';
+      desktopBtn.style.display = isAuthed || isGuest ? 'inline-flex' : 'none';
       const labelNode = document.getElementById('desktop-account-label');
       const dotNode = document.getElementById('desktop-account-dot');
       if (labelNode) labelNode.textContent = label;
@@ -364,8 +329,23 @@
 
     const mobileBtn = document.getElementById('header-account-btn');
     if (mobileBtn) {
-      mobileBtn.style.display = isAuthed ? 'grid' : 'none';
+      mobileBtn.style.display = isAuthed || isGuest ? 'grid' : 'none';
     }
+
+    const avatarUrl = (isAuthed || isGuest) ? (WIRD.Auth?.getDisplayAvatarUrl?.() || null) : null;
+    for (const imgId of ['header-account-avatar', 'desktop-account-avatar']) {
+      const img = document.getElementById(imgId);
+      if (!img) continue;
+      if (avatarUrl) {
+        if (img.getAttribute('src') !== avatarUrl) img.src = avatarUrl;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    }
+    const headerIcon = document.getElementById('header-account-icon');
+    if (headerIcon) headerIcon.style.display = avatarUrl ? 'none' : '';
 
     const adminSidebarBtn = document.getElementById('sidebar-admin-btn');
     if (adminSidebarBtn) {
@@ -390,31 +370,35 @@
     WIRD.CloudSync?.init?.();
 
     let wasAuthed = false;
+    let wasEntered = false;
     if (WIRD.Auth?.subscribe) {
       WIRD.Auth.subscribe((authSt) => {
         const nowAuthed = authSt?.status === 'authenticated';
+        const nowEntered = nowAuthed || authSt?.status === 'guest';
         WIRD.Pages.AuthGate?.render?.();
         syncAccountBadge();
 
-        if (nowAuthed && !wasAuthed) {
-          wasAuthed = true;
+        if (nowEntered && !wasEntered) {
           startAuthenticatedServices();
           WIRD.Router.renderCurrent();
-          openDailyDuaReminderIfNeeded();
-          WIRD.CloudSync?.syncOnLogin?.();
           WIRD.AdminService?.refreshPublicOperationalData?.().then(() => {
             if (WIRD.Router?.getCurrentRoute?.() === 'home') {
               WIRD.Router.renderCurrent();
             }
           }).catch(() => {});
-        } else if (!nowAuthed) {
-          wasAuthed = false;
+        }
+        if (nowAuthed && !wasAuthed) {
+          // Guest data is already local; syncOnLogin merges/uploads it safely.
+          WIRD.Router.renderCurrent();
+          WIRD.CloudSync?.syncOnLogin?.();
+        } else if (!nowEntered) {
           WIRD.CloudSync?.resetSessionRuntime?.();
           WIRD.UI?.closeModal?.();
-          closeDailyDuaReminder();
           const container = document.getElementById('app-view');
           if (container) container.innerHTML = '';
         }
+        wasAuthed = nowAuthed;
+        wasEntered = nowEntered;
       });
     }
 
@@ -422,19 +406,12 @@
     WIRD.Router.init();
     WIRD.Auth?.init?.();
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        openDailyDuaReminderIfNeeded();
-      }
-    });
   }
 
   WIRD.App = {
     init,
     applyTheme,
     openMoreMenuModal,
-    openDailyDuaReminderIfNeeded,
-    closeDailyDuaReminder,
     getDailyDuaDate: getSavedDailyDuaDate,
     setDailyDuaDateFromCloud: (dateKey) => saveDailyDuaDate(dateKey, { skipSync: true })
   };

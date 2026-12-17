@@ -71,7 +71,7 @@
             </svg>
 
             <button type="button" class="tasbih-ring-center" id="tasbih-center-tap" aria-label="الضغط للتسبيح">
-              <span class="tasbih-count-num" id="tasbih-count-display">${WIRD.Arabic.formatNumber(count)}</span>
+              <span class="tasbih-count-num" id="tasbih-count-display" aria-live="polite" aria-atomic="true">${WIRD.Arabic.formatNumber(count)}</span>
               <span class="tasbih-count-sub">${goalReached ? 'ما شاء الله! تم بلوغ الهدف' : `المتبقي ${WIRD.Arabic.formatNumber(Math.max(0, target - count))}`}</span>
             </button>
 
@@ -94,6 +94,8 @@
             ${WIRD.UI.icon('tap')}
             <span>تسبيح</span>
           </button>
+
+          <p class="tasbih-keyboard-hint">بلوحة المفاتيح: المسافة أو ↑ للتسبيح، وBackspace أو ↓ للتراجع</p>
 
           <!-- Preset Targets Row -->
           <div class="tasbih-presets-bar" aria-label="الأهداف الجاهزة">
@@ -120,6 +122,10 @@
             <button type="button" class="tasbih-ctrl-btn" id="tasbih-new-session-btn">
               ${WIRD.UI.icon('spark')}
               <span>جلسة جديدة</span>
+            </button>
+            <button type="button" class="tasbih-ctrl-btn" id="tasbih-share-btn" ${todayCount === 0 ? 'disabled' : ''}>
+              ${WIRD.UI.icon('share')}
+              <span>مشاركة إنجازي</span>
             </button>
           </div>
         </div>
@@ -177,7 +183,8 @@
       </section>
     `;
 
-    const handleTap = () => {
+    const handleTap = (e) => {
+      const focusedId = document.activeElement?.id || e?.currentTarget?.id || '';
       const { targetReachedNow } = WIRD.Store.incrementTasbih();
       WIRD.Notify.vibrate(14);
 
@@ -186,15 +193,26 @@
         WIRD.Notify.toast(`مبارك! أتممت ${WIRD.Arabic.formatNumber(target)} من «${activePhrase?.text || 'التسبيح'}»`, 'celebrate', 3400);
       }
       render();
+      // Re-rendering drops focus; restore it so keyboard/screen-reader users can keep tapping.
+      if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
     };
 
     root.querySelector('#tasbih-main-tap')?.addEventListener('click', handleTap);
     root.querySelector('#tasbih-center-tap')?.addEventListener('click', handleTap);
 
+    root.querySelector('#tasbih-share-btn')?.addEventListener('click', () => {
+      const phrase = activePhrase?.text || 'التسبيح';
+      WIRD.UI.shareText({
+        title: 'إنجازي في وِرد',
+        text: `أتممت اليوم ${WIRD.Arabic.formatNumber(todayCount)} تسبيحة في وِرد، وآخر وردي: «${phrase}» ${WIRD.Arabic.formatNumber(count)} من ${WIRD.Arabic.formatNumber(target)}.`
+      });
+    });
+
     root.querySelector('#tasbih-undo-btn')?.addEventListener('click', () => {
       WIRD.Store.undoTasbih();
       WIRD.Notify.vibrate(8);
       render();
+      document.getElementById('tasbih-main-tap')?.focus({ preventScroll: true });
     });
 
     root.querySelector('#tasbih-reset-btn')?.addEventListener('click', () => {
@@ -350,9 +368,13 @@
         if (modalOpen) return;
         const activeTag = document.activeElement?.tagName;
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-        if (e.code === 'Space') {
+        if (e.repeat && e.code !== 'Space') return;
+        if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === '+') {
           e.preventDefault();
           document.getElementById('tasbih-main-tap')?.click();
+        } else if (e.key === 'Backspace' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          document.getElementById('tasbih-undo-btn')?.click();
         }
       });
     }

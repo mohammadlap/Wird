@@ -120,7 +120,7 @@
                 <option value="${s.n}" ${s.n === currentSurah?.n ? 'selected' : ''}>${WIRD.Arabic.formatNumber(s.n)}. ${WIRD.Arabic.escapeHtml(s.name)} (${s.count})</option>
               `).join('')}
             </select>
-            <input type="number" id="jump-ayah-input" class="input-field" min="1" max="${currentSurah?.count || 286}" value="1" placeholder="آية" style="flex:1;" />
+            <input type="number" id="jump-ayah-input" class="input-field" aria-label="رقم الآية" min="1" max="${currentSurah?.count || 286}" value="1" placeholder="آية" style="flex:1;" />
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="jump-surah-go" style="align-self:flex-start;">انتقال للسورة والآية</button>
         </div>
@@ -438,7 +438,7 @@
         ${indexSubTab === 'surahs' ? `
           <div class="search-box">
             <span class="search-icon">${WIRD.UI.icon('search')}</span>
-            <input type="search" id="quran-index-filter" class="input-field" value="${WIRD.Arabic.escapeHtml(indexFilter)}" placeholder="تصفية السور باسم السورة أو رقمها..." />
+            <input type="search" id="quran-index-filter" class="input-field" aria-label="تصفية السور باسم السورة أو رقمها" value="${WIRD.Arabic.escapeHtml(indexFilter)}" placeholder="تصفية السور باسم السورة أو رقمها..." />
           </div>
         ` : ''}
       </section>
@@ -466,8 +466,8 @@
         <h2 class="section-title" style="font-size:1rem;margin-bottom:10px;">${WIRD.UI.icon('search')} <span>البحث في القرآن الكريم</span></h2>
         <div class="search-box">
           <span class="search-icon">${WIRD.UI.icon('search')}</span>
-          <input type="search" id="quran-ayah-search-input" class="input-field" value="${WIRD.Arabic.escapeHtml(searchQuery)}" placeholder="اكتب كلمة أو جزءاً من آية (مثال: الرحمن، الصبر، الله لا إله)..." />
-          ${searchQuery ? `<button type="button" class="search-clear-btn" id="quran-ayah-search-clear">${WIRD.UI.icon('close')}</button>` : ''}
+          <input type="search" id="quran-ayah-search-input" class="input-field" aria-label="ابحث في آيات القرآن" value="${WIRD.Arabic.escapeHtml(searchQuery)}" placeholder="اكتب كلمة أو جزءاً من آية (مثال: الرحمن، الصبر، الله لا إله)..." />
+          ${searchQuery ? `<button type="button" class="search-clear-btn" id="quran-ayah-search-clear" aria-label="مسح البحث">${WIRD.UI.icon('close')}</button>` : ''}
         </div>
       </section>
 

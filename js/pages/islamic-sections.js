@@ -42,7 +42,7 @@
 
       <div class="search-box" style="margin-bottom:14px;">
         <span class="search-icon">${WIRD.UI.icon('search')}</span>
-        <input type="search" id="duas-search-input" class="input-field" value="${WIRD.Arabic.escapeHtml(duaQuery)}" placeholder="ابحث في الأدعية..." />
+        <input type="search" id="duas-search-input" class="input-field" aria-label="ابحث في الأدعية" value="${WIRD.Arabic.escapeHtml(duaQuery)}" placeholder="ابحث في الأدعية..." />
       </div>
 
       <div class="adhkar-list">
@@ -322,7 +322,7 @@
 
       <div class="search-box" style="margin-bottom:14px;">
         <span class="search-icon">${WIRD.UI.icon('search')}</span>
-        <input type="search" id="names-search-inp" class="input-field" value="${WIRD.Arabic.escapeHtml(namesQuery)}" placeholder="ابحث باسم من أسماء الله أو معناه..." />
+        <input type="search" id="names-search-inp" class="input-field" aria-label="ابحث باسم من أسماء الله أو معناه" value="${WIRD.Arabic.escapeHtml(namesQuery)}" placeholder="ابحث باسم من أسماء الله أو معناه..." />
       </div>
 
       <div class="quran-index-grid">
@@ -511,7 +511,7 @@
         <section class="card">
           <h2 style="margin:0 0 10px;font-size:1rem;">محول التاريخ (ميلادي ← هجري)</h2>
           <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
-            <input type="date" id="hcal-conv-input" class="input-field" value="${todayKey}" />
+            <input type="date" id="hcal-conv-input" class="input-field" aria-label="التاريخ الميلادي للتحويل" value="${todayKey}" />
           </div>
           <div class="card-soft" id="hcal-conv-result" style="font-weight:700;font-size:0.95rem;">
             ${WIRD.Arabic.escapeHtml(WIRD.Dates.formatHijriDate(now))}

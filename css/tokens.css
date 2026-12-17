@@ -33,8 +33,8 @@
 
   /* Text Hierarchy */
   --text-primary: #493B4D;
-  --text-secondary: #6C5B70;
-  --text-muted: #8E7D92;
+  --text-secondary: #5D4C63;
+  --text-muted: #6F5D75;
   --text-on-brand: #FFFDFB;
 
   /* Borders & Dividers */
@@ -71,7 +71,7 @@
 
   /* Layout Dimensions */
   --sidebar-width: 268px;
-  --bottom-nav-height: 70px;
+  --bottom-nav-height: 78px;
   --header-height: 64px;
 
   /* Motion */
@@ -101,8 +101,8 @@
   --bg-soft-grad: linear-gradient(135deg, rgba(205, 115, 144, 0.14) 0%, rgba(217, 184, 167, 0.10) 100%);
 
   --text-primary: #F7F0EA;
-  --text-secondary: #DFD0C8;
-  --text-muted: #B19EA8;
+  --text-secondary: #E8DAD2;
+  --text-muted: #C9B6C0;
   --text-on-brand: #FFFDFB;
 
   --border-subtle: rgba(247, 240, 234, 0.09);
@@ -184,6 +184,24 @@ svg {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: -60px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  transition: top var(--transition-fast);
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -194,4 +212,16 @@ svg {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

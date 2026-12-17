@@ -33,7 +33,8 @@
         ${WIRD.Auth?.canEnterApp?.() ? (() => {
           const authSt = WIRD.Auth.getState();
           const prof = authSt.profile || {};
-          const accName = prof.display_name || prof.email || authSt.user?.email || 'حسابي';
+          const isGuest = authSt.status === 'guest';
+          const accName = isGuest ? 'بياناتك على هذا الجهاز فقط' : prof.display_name || prof.email || authSt.user?.email || 'حسابي';
           const syncSt = WIRD.CloudSync?.getStatus?.();
           const syncNote = syncSt?.pendingChanges
             ? 'بانتظار المزامنة'
@@ -42,13 +43,14 @@
               : 'مزامنة سحابية';
           return `
             <div class="setting-row">
+              ${WIRD.Auth.getDisplayAvatarUrl?.() ? `<img class="identity-avatar-img" src="${WIRD.Arabic.escapeHtml(WIRD.Auth.getDisplayAvatarUrl())}" alt="الصورة الشخصية" />` : ''}
               <div class="setting-info">
-                <h4>الحساب الشخصي (${WIRD.Arabic.escapeHtml(WIRD.Auth.getRoleLabel(prof.role))})</h4>
-                <p>${WIRD.Arabic.escapeHtml(accName)} • ${WIRD.Auth.isOffline() ? 'وضع عدم الاتصال' : 'متصل وموثّق'} • ${WIRD.Arabic.escapeHtml(syncNote)}</p>
+                <h4>${isGuest ? 'أنت ضيف' : `الحساب الشخصي (${WIRD.Arabic.escapeHtml(WIRD.Auth.getRoleLabel(prof.role))})`}</h4>
+                <p>${WIRD.Arabic.escapeHtml(accName)}${isGuest ? ' • سجل الدخول للمزامنة متى شئت' : ` • ${WIRD.Auth.isOffline() ? 'وضع عدم الاتصال' : 'متصل وموثّق'} • ${WIRD.Arabic.escapeHtml(syncNote)}`}</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 ${WIRD.Auth.isAdmin?.() ? `<button type="button" class="btn btn-primary btn-sm" id="settings-open-admin-btn">لوحة الإدارة</button>` : ''}
-                <button type="button" class="btn btn-secondary btn-sm" id="settings-open-account-btn">إدارة الحساب</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="settings-open-account-btn">${isGuest ? 'تسجيل الدخول' : 'إدارة الحساب'}</button>
               </div>
             </div>
           `;
@@ -160,6 +162,21 @@
           <button type="button" class="btn btn-secondary btn-sm" id="settings-open-friday-btn">إعدادات الجمعة</button>
         </div>
 
+        <!-- Local Backup Export / Import -->
+        <section class="card">
+          <div class="section-header" style="margin-bottom:10px;">
+            <div>
+              <h3 style="margin:0;font-size:1rem;">نسخة احتياطية من بياناتك</h3>
+              <p style="margin:2px 0 0;font-size:0.8rem;color:var(--text-muted);">صدّر أورادك وتقدمك وإعداداتك في ملف تحتفظ به، أو استورد نسخة سابقة. مهم خصوصاً في وضع الضيف حيث البيانات على الجهاز فقط.</p>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="export-backup-btn">تصدير نسخة احتياطية</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="import-backup-btn">استيراد نسخة</button>
+            <input type="file" id="import-backup-file" accept="application/json,.json" class="sr-only" aria-label="اختر ملف النسخة الاحتياطية" />
+          </div>
+        </section>
+
         <!-- Reset Statistics -->
         <div class="setting-row">
           <div class="setting-info">
@@ -188,6 +205,10 @@
               <li>السنن الأربعة والمسانيد المعتمدة: سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، ومسند الإمام أحمد.</li>
               <li>كتاب «حصن المسلم من أذكار الكتاب والسنة» مع تدقيق درجات الأحاديث والاقتصار على الصحيح والحسن الثابت.</li>
             </ul>
+          </div>
+          <div class="auth-legal-links" style="justify-content:flex-start;">
+            <button type="button" data-legal-open="privacy">الخصوصية</button>
+            <button type="button" data-legal-open="terms">شروط الاستخدام</button>
           </div>
         </section>
       </div>
@@ -267,6 +288,67 @@
         WIRD.Reminders.notifyPermissionStatus(perm, 'تذكير داخل التطبيق فقط');
       }
       render();
+    });
+
+    root.querySelectorAll('[data-legal-open]').forEach((btn) => {
+      btn.addEventListener('click', () => WIRD.UI.openLegalModal(btn.getAttribute('data-legal-open')));
+    });
+
+    root.querySelector('#export-backup-btn')?.addEventListener('click', () => {
+      try {
+        const payload = {
+          app: 'wird',
+          kind: 'wird-backup',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          bundle: WIRD.CloudSync.collectLocalBundle()
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wird-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        WIRD.Notify.toast('تم تصدير نسختك الاحتياطية، احتفظ بها في مكان آمن', 'success');
+      } catch (_) {
+        WIRD.Notify.toast('تعذر تصدير النسخة الاحتياطية على هذا الجهاز', 'warning');
+      }
+    });
+
+    const importFile = root.querySelector('#import-backup-file');
+    root.querySelector('#import-backup-btn')?.addEventListener('click', () => importFile?.click());
+    importFile?.addEventListener('change', async () => {
+      const file = importFile.files?.[0];
+      importFile.value = '';
+      if (!file) return;
+      let bundle = null;
+      try {
+        const parsed = JSON.parse(await file.text());
+        bundle = parsed?.kind === 'wird-backup' ? parsed.bundle : parsed;
+      } catch (_) {}
+      const valid = bundle && typeof bundle === 'object' &&
+        ['app_state', 'quran_state', 'prayer_state', 'tracker_state', 'features_state', 'profile_avatar']
+          .some((k) => bundle[k] && typeof bundle[k] === 'object');
+      if (!valid) {
+        WIRD.Notify.toast('هذا الملف ليس نسخة احتياطية صالحة من وِرد', 'warning');
+        return;
+      }
+      WIRD.UI.confirmModal({
+        title: 'استيراد النسخة الاحتياطية',
+        message: 'سيحل محتوى النسخة المستوردة محل بياناتك الحالية على هذا الجهاز. سنحفظ نسخة احتياطية محلية من بياناتك الحالية قبل الاستيراد. هل تتابع؟',
+        confirmLabel: 'استيراد واستبدال',
+        danger: true,
+        onConfirm: () => {
+          WIRD.CloudSync.savePreSyncBackup?.('before_backup_import', WIRD.Auth?.getState?.()?.user?.id || null);
+          WIRD.CloudSync.applyBundle(bundle);
+          WIRD.CloudSync.markDirty?.('backup-import');
+          WIRD.Notify.toast('تم استيراد نسختك الاحتياطية بنجاح', 'success');
+          render();
+        }
+      });
     });
 
     root.querySelector('#reset-all-stats-btn')?.addEventListener('click', () => {

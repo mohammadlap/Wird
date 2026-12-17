@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="./css/auth.css" />
 </head>
 <body>
+  <a class="skip-link" href="#app-main">تخطَّ إلى المحتوى</a>
   <div class="auth-gate-screen" id="auth-gate-root" hidden></div>
 
   <div class="app-shell">
@@ -214,7 +215,8 @@
               <span data-theme-icon style="width:19px;height:19px;display:grid;place-items:center;"></span>
             </button>
             <button type="button" class="header-icon-btn" id="header-account-btn" title="الحساب الشخصي" aria-label="الحساب الشخصي" style="display:none;">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <img id="header-account-avatar" class="header-account-avatar" alt="" hidden />
+              <svg id="header-account-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             </button>
             <button type="button" class="header-icon-btn" id="header-settings-btn" title="الإعدادات" aria-label="الإعدادات">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -228,6 +230,7 @@
         <div style="font-size:1.2rem;font-weight:800;color:var(--text-primary);" id="desktop-page-title">الرئيسية</div>
         <div style="display:flex;align-items:center;gap:10px;">
           <button type="button" class="header-account-chip" id="desktop-account-btn" style="display:none;" title="الحساب الشخصي">
+            <img id="desktop-account-avatar" class="header-account-avatar" alt="" hidden />
             <span class="header-account-dot" id="desktop-account-dot"></span>
             <span id="desktop-account-label">حسابي</span>
           </button>
@@ -239,7 +242,7 @@
       </div>
 
       <!-- Main Stage -->
-      <main class="app-main">
+      <main class="app-main" id="app-main" tabindex="-1">
         <!-- PWA Install Prompt Bar -->
         <div class="pwa-install-bar" id="pwa-install-bar" role="region" aria-label="تثبيت التطبيق">
           <div class="pwa-install-info">
@@ -288,6 +291,8 @@
 
   <!-- Mobile Fixed Bottom Navigation -->
   <nav class="bottom-nav" aria-label="التنقل السفلي">
+    <div class="bottom-nav-glass" aria-hidden="true"></div>
+    <div class="bottom-nav-bubble" id="bottom-nav-bubble" aria-hidden="true"><span class="bottom-nav-bubble-icon"></span></div>
     <div class="bottom-nav-list">
       <button type="button" class="bottom-nav-item" data-nav-route="home">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -323,30 +328,6 @@
       </div>
       <div class="modal-body" id="modal-body"></div>
       <div class="modal-actions" id="modal-actions"></div>
-    </div>
-  </div>
-
-  <!-- Daily Entry Dua Reminder Modal -->
-  <div class="daily-dua-backdrop" id="daily-dua-backdrop" aria-hidden="true">
-    <div class="daily-dua-dialog" role="dialog" aria-modal="true" aria-labelledby="daily-dua-title">
-      <div class="daily-dua-top">
-        <span class="daily-dua-badge">
-          <span class="daily-dua-badge-dot" aria-hidden="true"></span>
-          <span id="daily-dua-title">تذكير من القرآن الكريم</span>
-        </span>
-        <button type="button" class="icon-btn daily-dua-close-x" id="daily-dua-close-x" aria-label="إغلاق التذكير">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      <div class="daily-dua-verse-box">
-        <p class="daily-dua-text">﴿ رَبِّ إِنِّي لِمَا أَنزَلْتَ إِلَيَّ مِنْ خَيْرٍ فَقِيرٌ ﴾</p>
-        <div class="daily-dua-source">سورة القصص – الآية 24.</div>
-      </div>
-
-      <p class="daily-dua-note">لا تنسَ أن تسأل الله من فضله ورحمته.</p>
-
-      <button type="button" class="btn btn-primary daily-dua-cta" id="daily-dua-start-btn">ابدأ يومك بذكر الله</button>
     </div>
   </div>
 

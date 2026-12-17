@@ -37,6 +37,9 @@
     return ICONS[name] || '';
   }
 
+  let modalReturnFocus = null;
+  let modalKeyHandler = null;
+
   function openModal({ title, bodyHtml, actionsHtml = '', onMount = null, dialogClass = '' }) {
     const backdrop = document.getElementById('modal-backdrop');
     const dialogEl = backdrop?.querySelector('.modal-dialog');
@@ -51,21 +54,63 @@
     titleEl.textContent = title || '';
     bodyEl.innerHTML = bodyHtml || '';
     actionsEl.innerHTML = actionsHtml || '';
+    if (!backdrop.classList.contains('open')) {
+      modalReturnFocus = document.activeElement;
+    }
     backdrop.classList.add('open');
     backdrop.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
 
     if (typeof onMount === 'function') {
       onMount(backdrop);
     }
+
+    // Move focus into the dialog and keep Tab inside it (focus trap).
+    const focusables = () =>
+      Array.from(
+        backdrop.querySelectorAll(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+    if (!backdrop.contains(document.activeElement)) {
+      const firstInput = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea');
+      (firstInput || focusables()[0])?.focus?.();
+    }
+    if (modalKeyHandler) document.removeEventListener('keydown', modalKeyHandler, true);
+    modalKeyHandler = (e) => {
+      if (e.key !== 'Tab' || !backdrop.classList.contains('open')) return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', modalKeyHandler, true);
   }
 
   function closeModal() {
     const backdrop = document.getElementById('modal-backdrop');
     if (!backdrop) return;
+    const wasOpen = backdrop.classList.contains('open');
     const dialogEl = backdrop.querySelector('.modal-dialog');
     if (dialogEl) dialogEl.className = 'modal-dialog';
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    if (modalKeyHandler) {
+      document.removeEventListener('keydown', modalKeyHandler, true);
+      modalKeyHandler = null;
+    }
+    if (wasOpen && modalReturnFocus && document.contains(modalReturnFocus)) {
+      modalReturnFocus.focus?.();
+    }
+    modalReturnFocus = null;
   }
 
   function confirmModal({ title, message, confirmLabel = 'تأكيد', danger = false, onConfirm }) {
@@ -152,6 +197,116 @@
     `;
   }
 
+
+  function openLegalModal(initialTab = 'privacy') {
+    let tab = initialTab === 'terms' ? 'terms' : 'privacy';
+    const privacyHtml = `
+      <div class="legal-copy">
+        <p>وِرد مصمم ليعمل أولاً على جهازك. هذه الصفحة تشرح ببساطة ما يحدث لبياناتك فعلياً في التطبيق.</p>
+        <h3>وضع الضيف والبيانات المحلية</h3>
+        <p>يمكنك استخدام التطبيق كضيف دون حساب. عندها تبقى بياناتك على هذا الجهاز فقط، في تخزين المتصفح المحلي وقاعدة بيانات المتصفح الداخلية، وتشمل تقدم الأذكار والتسبيح والمفضلة وموضع قراءة القرآن والختمات وإعدادات الصلاة والتذكيرات والمظهر. لا تُرفع هذه البيانات إلى حساب، وحذف بيانات المتصفح أو التطبيق قد يمسحها؛ لذلك يتيح التطبيق تصدير نسخة احتياطية من الإعدادات.</p>
+        <h3>الحساب والمزامنة</h3>
+        <p>إذا أنشأت حساباً أو سجلت الدخول، تُدار المصادقة عبر Supabase. نحفظ في ملف الحساب بريدك الإلكتروني واسمك الظاهر وصورة حسابك إن توفرت أو عيّنتها بنفسك (تُضغط على جهازك قبل الحفظ والمزامنة، ويمكنك إزالتها في أي وقت) ودور الحساب وحالته وآخر ظهور. وتُزامن نسخة من بيانات التطبيق المذكورة أعلاه مع حسابك لتعمل بين أجهزتك، مع نسخة احتياطية محلية قبل أي دمج أو استبدال عند التعارض.</p>
+        <p>إذا أرسلت ملاحظة من صفحة الحساب، تُحفظ رسالتك وتصنيفها ورد الإدارة عليها ليتسنى متابعتها.</p>
+        <h3>تسجيل الدخول عبر Google</h3>
+        <p>عند اختيار Google تتم المصادقة لدى Google عبر Supabase، ولا يصل التطبيق إلى كلمة مرور Google ولا يخزنها. يصلنا من عملية الدخول ما يلزم لإنشاء الجلسة وملف الحساب، مثل البريد والاسم والصورة إن أتاحها حسابك.</p>
+        <h3>خدمات خارجية عند الحاجة</h3>
+        <p>قد يتصل التطبيق بخدمات خارجية فقط لتشغيل ميزة تطلبها: خطوط Google Fonts، وملفات صوت القرآن والأذان من مزوديها، وSupabase للحساب والمزامنة. طلب هذه الملفات يمر عبر شبكتك كأي طلب ويب عادي.</p>
+        <h3>الإشعارات والموقع</h3>
+        <p>إشعارات التذكير والأذان اختيارية وتحتاج إذنك من المتصفح أو الجهاز. مواقيت الصلاة تُحسب من المدينة التي تختارها داخل التطبيق.</p>
+        <h3>تحكمك</h3>
+        <p>يمكنك البقاء ضيفاً، أو تسجيل الخروج في أي وقت، أو إعادة ضبط الإحصائيات من الإعدادات، أو حذف بيانات التطبيق من إعدادات متصفحك أو جهازك. تسجيل الخروج لا يحذف بياناتك المحلية ولا نسختك السحابية.</p>
+      </div>`;
+    const termsHtml = `
+      <div class="legal-copy">
+        <p>باستخدامك وِرد فأنت توافق على هذه الشروط البسيطة.</p>
+        <h3>طبيعة التطبيق</h3>
+        <p>وِرد أداة مساعدة على الذكر والعبادة وتنظيمها. المحتوى الشرعي ومواقيت الصلاة والتقويم اجتهادات ووسائل مساعدة قد تختلف بحسب المدينة وطريقة الحساب والمذهب؛ تحقق مما يلزمك من مصادرك الموثوقة، خاصة في مواقيت الصلاة والصيام والزكاة.</p>
+        <h3>حسابك وبياناتك</h3>
+        <p>أنت مسؤول عن حماية بريدك وكلمة مرورك وجهازك. بيانات الضيف محفوظة على جهازك وحده، فاحتفظ بنسخة احتياطية إن كانت مهمة لك. عند تسجيل الدخول لاحقاً قد يعرض التطبيق دمج بيانات الجهاز مع نسخة الحساب أو استعادتها، ويحفظ نسخة احتياطية محلية قبل الدمج أو الاستبدال.</p>
+        <h3>الاستخدام المقبول</h3>
+        <p>لا تستخدم التطبيق أو حسابك للإضرار بالخدمة أو بالمستخدمين، أو لمحاولة الوصول إلى حسابات أو بيانات غيرك، أو لإرسال رسائل مسيئة عبر نموذج الملاحظات. قد تُعطّل الإدارة حساباً يخالف ذلك.</p>
+        <h3>التوفر</h3>
+        <p>قد تتوقف المزامنة أو الصوتيات أو تسجيل الدخول مؤقتاً عند انقطاع الشبكة أو تعطل مزود خارجي، وتبقى الميزات المحلية متاحة قدر الإمكان. قد تتغير الميزات والمحتوى مع تطوير التطبيق.</p>
+      </div>`;
+    const renderLegal = () => {
+      openModal({
+        title: tab === 'privacy' ? 'الخصوصية' : 'شروط الاستخدام',
+        dialogClass: 'modal-dialog--legal',
+        bodyHtml: `
+          <div class="legal-tabs" role="tablist" aria-label="الخصوصية وشروط الاستخدام">
+            <button type="button" role="tab" aria-selected="${tab === 'privacy'}" class="legal-tab ${tab === 'privacy' ? 'is-active' : ''}" data-legal-tab="privacy">الخصوصية</button>
+            <button type="button" role="tab" aria-selected="${tab === 'terms'}" class="legal-tab ${tab === 'terms' ? 'is-active' : ''}" data-legal-tab="terms">شروط الاستخدام</button>
+          </div>
+          ${tab === 'privacy' ? privacyHtml : termsHtml}
+        `,
+        actionsHtml: '<button type="button" class="btn btn-primary" id="legal-close-btn">فهمت، شكراً</button>',
+        onMount: () => {
+          document.getElementById('legal-close-btn')?.addEventListener('click', closeModal);
+          document.querySelectorAll('[data-legal-tab]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              tab = btn.getAttribute('data-legal-tab');
+              renderLegal();
+            });
+          });
+        }
+      });
+    };
+    renderLegal();
+  }
+
+  // Advisory only: the account minimum stays 6 characters.
+  function passwordStrength(password) {
+    const pwd = String(password || '');
+    if (!pwd) return { score: 0, label: 'أدخل كلمة مرور من 6 أحرف على الأقل', hint: 'الأطول أفضل؛ جرّب عبارة تتذكرها ولا تستخدمها في مكان آخر.' };
+    let score = 0;
+    if (pwd.length >= 6) score += 1;
+    if (pwd.length >= 10) score += 1;
+    if (/[a-z]/.test(pwd) && /[A-Z]/.test(pwd)) score += 1;
+    if (/\d/.test(pwd)) score += 1;
+    if (/[^\p{L}\p{N}\s]/u.test(pwd)) score += 1;
+    if (pwd.length >= 14) score += 1;
+    if (/^(.)\1+$/.test(pwd) || /^(123456|password|qwerty|abcdef)/i.test(pwd)) score = Math.min(score, 1);
+    score = pwd.length < 6 ? 0 : Math.min(4, Math.max(1, Math.round(score * 4 / 6)));
+    const labels = ['قصيرة جداً', 'ضعيفة', 'مقبولة', 'جيدة', 'قوية'];
+    const hints = [
+      'أضف أحرفاً حتى تبلغ 6 على الأقل.',
+      'أطِلها أو امزج أحرفاً وأرقاماً.',
+      'أطول قليلاً أو رمز واحد يجعلها أفضل.',
+      'قوية بما يكفي؛ لا تعيد استخدامها في حساب آخر.',
+      'ممتازة؛ احتفظ بها في مكان آمن.'
+    ];
+    return { score, label: labels[score], hint: hints[score] };
+  }
+
+  function bindPasswordStrength(input, meterRoot) {
+    if (!input || !meterRoot) return;
+    const bar = meterRoot.querySelector('.pwd-strength-bar');
+    const label = meterRoot.querySelector('.pwd-strength-label');
+    const hint = meterRoot.querySelector('.pwd-strength-hint');
+    const update = () => {
+      const res = passwordStrength(input.value);
+      meterRoot.dataset.score = String(res.score);
+      if (bar) bar.style.width = `${res.score * 25}%`;
+      if (label) label.textContent = input.value ? `قوة كلمة المرور: ${res.label}` : 'قوة كلمة المرور';
+      if (hint) hint.textContent = res.hint;
+      meterRoot.setAttribute('aria-valuenow', String(res.score));
+    };
+    input.addEventListener('input', update);
+    update();
+  }
+
+  function passwordStrengthHtml(id) {
+    return `
+      <div class="pwd-strength" id="${id}" role="meter" aria-label="قوة كلمة المرور" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" data-score="0">
+        <div class="pwd-strength-track"><span class="pwd-strength-bar"></span></div>
+        <div class="pwd-strength-meta">
+          <strong class="pwd-strength-label">قوة كلمة المرور</strong>
+          <span class="pwd-strength-hint">الأطول أفضل؛ جرّب عبارة تتذكرها ولا تستخدمها في مكان آخر.</span>
+        </div>
+      </div>`;
+  }
+
   WIRD.UI = {
     icon,
     openModal,
@@ -160,6 +315,10 @@
     copyText,
     shareText,
     getHadithOfTheDay,
-    renderProgressRingSVG
+    renderProgressRingSVG,
+    openLegalModal,
+    passwordStrength,
+    passwordStrengthHtml,
+    bindPasswordStrength
   };
 })(window);

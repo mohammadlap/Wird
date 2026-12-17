@@ -9,6 +9,8 @@
   const WIRD = (global.WIRD = global.WIRD || {});
 
   const AUTH_CACHE_KEY = 'wird_auth_cache';
+  const GUEST_MODE_KEY = 'wird_guest_mode';
+  const PROFILE_AVATAR_KEY = 'wird_profile_avatar';
   const ONLINE_RECHECK_MIN_MS = 60 * 1000;
   const LAST_SEEN_PING_MS = 5 * 60 * 1000;
 
@@ -19,7 +21,7 @@
   let verifyInFlight = null;
 
   const state = {
-    status: 'loading', // 'loading' | 'unauthenticated' | 'awaiting_confirmation' | 'recovery' | 'disabled' | 'authenticated'
+    status: 'loading', // 'loading' | 'guest' | 'unauthenticated' | 'awaiting_confirmation' | 'recovery' | 'disabled' | 'authenticated'
     user: null,
     profile: null,
     session: null,
@@ -51,7 +53,8 @@
       infoMessage: state.infoMessage,
       error: state.error,
       disabledReason: state.disabledReason,
-      lastVerifiedAt: state.lastVerifiedAt
+      lastVerifiedAt: state.lastVerifiedAt,
+      guest: state.status === 'guest'
     };
   }
 
@@ -61,8 +64,71 @@
     return () => listeners.delete(fn);
   }
 
-  function canEnterApp() {
+  function isAuthenticated() {
     return state.status === 'authenticated';
+  }
+
+  function isGuest() {
+    return state.status === 'guest';
+  }
+
+  // Guests may use the full local app; account-only actions must check
+  // isAuthenticated() instead of canEnterApp().
+  function canEnterApp() {
+    return isAuthenticated() || isGuest();
+  }
+
+  function readGuestFlag() {
+    try {
+      return global.localStorage?.getItem(GUEST_MODE_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeGuestFlag(enabled) {
+    try {
+      if (enabled) global.localStorage?.setItem(GUEST_MODE_KEY, '1');
+      else global.localStorage?.removeItem(GUEST_MODE_KEY);
+    } catch (_) {}
+  }
+
+  function enterAsGuest() {
+    if (isAuthenticated()) return { ok: true };
+    if (state.status === 'disabled' || state.status === 'recovery') {
+      return { ok: false, error: 'أكمل الخطوة الحالية أولاً.' };
+    }
+    writeGuestFlag(true);
+    state.user = null;
+    state.profile = null;
+    state.session = null;
+    state.offlineMode = false;
+    state.error = '';
+    state.status = 'guest';
+    emit();
+    return { ok: true };
+  }
+
+  function exitGuestToSignIn() {
+    writeGuestFlag(false);
+    if (isGuest()) {
+      state.status = 'unauthenticated';
+      state.error = '';
+      emit();
+    }
+    return { ok: true };
+  }
+
+  // When there is no account session, a remembered guest choice re-enters
+  // the local app instead of showing the gate again.
+  function applyGuestOrUnauthenticated() {
+    if (['awaiting_confirmation', 'recovery', 'disabled'].includes(state.status)) return false;
+    state.user = null;
+    state.profile = null;
+    state.session = null;
+    state.offlineMode = false;
+    state.status = readGuestFlag() ? 'guest' : 'unauthenticated';
+    return isGuest();
   }
 
   function isOffline() {
@@ -281,10 +347,11 @@
     verifyInFlight = (async () => {
       const client = WIRD.getSupabaseClient();
       if (!client) {
-        state.status = 'unauthenticated';
-        state.error = 'تعذر تحميل وحدة الاتصال بـ Supabase.';
+        if (!applyGuestOrUnauthenticated()) {
+          state.error = 'تعذر تحميل وحدة الاتصال بـ Supabase.';
+        }
         emit();
-        return false;
+        return isGuest();
       }
 
       const cached = readAuthCache();
@@ -308,23 +375,17 @@
           return true;
         }
         if (state.status === 'loading') {
-          state.status = 'unauthenticated';
+          applyGuestOrUnauthenticated();
           emit();
         }
-        return false;
+        return isGuest();
       }
 
       if (!localSession) {
         clearAuthCache();
-        if (!['awaiting_confirmation', 'recovery', 'disabled'].includes(state.status)) {
-          state.status = 'unauthenticated';
-        }
-        state.user = null;
-        state.profile = null;
-        state.session = null;
-        state.offlineMode = false;
+        const enteredAsGuest = applyGuestOrUnauthenticated();
         emit();
-        return false;
+        return enteredAsGuest;
       }
 
       // Online validation against Auth server & profiles table
@@ -405,6 +466,7 @@
       if (state.status !== 'recovery') {
         state.status = 'authenticated';
       }
+      writeGuestFlag(false);
       writeAuthCache(profile, authUser);
       touchLastSeen(client, authUser.id);
       emit();
@@ -594,10 +656,11 @@
 
     const client = WIRD.getSupabaseClient();
     if (!client) {
-      state.status = 'unauthenticated';
-      state.error = 'تعذر تحميل مكتبة المصادقة، يرجى إعادة تحميل الصفحة.';
+      if (!applyGuestOrUnauthenticated()) {
+        state.error = 'تعذر تحميل مكتبة المصادقة، يرجى إعادة تحميل الصفحة.';
+      }
       emit();
-      return false;
+      return isGuest();
     }
 
     bindNativeDeepLinks();
@@ -619,7 +682,7 @@
         state.session = null;
         state.offlineMode = false;
         if (!['awaiting_confirmation', 'disabled'].includes(state.status)) {
-          state.status = 'unauthenticated';
+          state.status = readGuestFlag() ? 'guest' : 'unauthenticated';
         }
         emit();
         return;
@@ -646,7 +709,7 @@
 
     if (typeof global.addEventListener === 'function') {
       global.addEventListener('online', () => {
-        if (canEnterApp()) {
+        if (isAuthenticated()) {
           verifySessionNow({ quiet: false });
         }
       });
@@ -654,7 +717,7 @@
 
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && canEnterApp()) {
+        if (document.visibilityState === 'visible' && isAuthenticated()) {
           const stale = Date.now() - state.lastVerifiedAt > ONLINE_RECHECK_MIN_MS;
           if (state.offlineMode || stale) {
             verifySessionNow({ quiet: false });
@@ -905,6 +968,155 @@
     return { ok: true, message: 'تم تحديث كلمة المرور بنجاح.' };
   }
 
+  // ---- Profile picture -------------------------------------------------
+  // A user-set picture is stored locally as a small data URL (guest and
+  // signed-in alike). For signed-in users it is also written to the
+  // existing profiles.avatar_url column (text, update granted to the
+  // owner), so it follows the account to other devices with no schema
+  // change. Until a user sets their own, the Google/OAuth avatar that the
+  // signup trigger copied into profiles.avatar_url is shown.
+  function isAvatarDataUrl(value) {
+    return typeof value === 'string' &&
+      /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(value) &&
+      value.length <= 200000;
+  }
+
+  function readLocalAvatarRecord() {
+    try {
+      const raw = global.localStorage?.getItem(PROFILE_AVATAR_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !isAvatarDataUrl(parsed.dataUrl)) return null;
+      return {
+        dataUrl: parsed.dataUrl,
+        ownerId: parsed.ownerId || null,
+        fallbackUrl: typeof parsed.fallbackUrl === 'string' ? parsed.fallbackUrl : null,
+        updatedAt: parsed.updatedAt || null
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLocalAvatarRecord(record) {
+    try {
+      if (record) global.localStorage?.setItem(PROFILE_AVATAR_KEY, JSON.stringify(record));
+      else global.localStorage?.removeItem(PROFILE_AVATAR_KEY);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getOAuthAvatarUrl() {
+    const meta = state.user?.user_metadata || {};
+    const url = meta.avatar_url || meta.picture || '';
+    return typeof url === 'string' && /^https:\/\//.test(url) ? url : null;
+  }
+
+  function getCustomAvatarUrl() {
+    const record = readLocalAvatarRecord();
+    const userId = state.profile?.id || state.user?.id || null;
+    if (record && (!record.ownerId || !userId || record.ownerId === userId)) {
+      return record.dataUrl;
+    }
+    // Set on another device and synced through profiles.avatar_url.
+    if (isAvatarDataUrl(state.profile?.avatar_url)) return state.profile.avatar_url;
+    return null;
+  }
+
+  function hasCustomAvatar() {
+    return Boolean(getCustomAvatarUrl());
+  }
+
+  function getDisplayAvatarUrl() {
+    return getCustomAvatarUrl() || state.profile?.avatar_url || getOAuthAvatarUrl() || null;
+  }
+
+  function getLocalAvatarRecord() {
+    return readLocalAvatarRecord();
+  }
+
+  // Used by backup import / cloud bundle apply; local only, no remote write.
+  function applyLocalAvatarRecord(record) {
+    if (!record || !isAvatarDataUrl(record.dataUrl)) {
+      writeLocalAvatarRecord(null);
+    } else {
+      writeLocalAvatarRecord({
+        dataUrl: record.dataUrl,
+        ownerId: record.ownerId || state.profile?.id || state.user?.id || null,
+        fallbackUrl: typeof record.fallbackUrl === 'string' ? record.fallbackUrl : null,
+        updatedAt: record.updatedAt || new Date().toISOString()
+      });
+    }
+    emit();
+  }
+
+  async function syncAvatarToProfile(avatarUrl) {
+    const client = WIRD.getSupabaseClient();
+    if (!client || !state.profile?.id) return { synced: false };
+    if (isOffline()) return { synced: false, offline: true };
+    const { data, error } = await client
+      .from('profiles')
+      .update({ avatar_url: avatarUrl })
+      .eq('id', state.profile.id)
+      .select('id, email, display_name, avatar_url, role, status, disabled_reason')
+      .single();
+    if (error) return { synced: false, error };
+    state.profile = data;
+    writeAuthCache(data, state.user);
+    return { synced: true };
+  }
+
+  async function setProfileAvatar(dataUrl) {
+    if (!isAvatarDataUrl(dataUrl)) {
+      return { ok: false, error: 'الصورة غير صالحة، جرّب صورة أخرى.' };
+    }
+    const previous = readLocalAvatarRecord();
+    const remoteAvatar = state.profile?.avatar_url || '';
+    const fallbackUrl = previous?.fallbackUrl ||
+      (/^https:\/\//.test(remoteAvatar) ? remoteAvatar : getOAuthAvatarUrl());
+    const record = {
+      dataUrl,
+      ownerId: state.profile?.id || state.user?.id || null,
+      fallbackUrl: fallbackUrl || null,
+      updatedAt: new Date().toISOString()
+    };
+    if (!writeLocalAvatarRecord(record)) {
+      return { ok: false, error: 'تعذر حفظ الصورة على هذا الجهاز، قد تكون مساحة التخزين ممتلئة.' };
+    }
+    let synced = false;
+    let syncError = null;
+    if (isAuthenticated()) {
+      const res = await syncAvatarToProfile(dataUrl);
+      synced = res.synced;
+      syncError = res.error || null;
+      if (!synced && state.profile) {
+        // Keep the picture visible locally even if the account write failed.
+        state.profile = { ...state.profile, avatar_url: dataUrl };
+      }
+    }
+    emit();
+    return { ok: true, synced, syncError };
+  }
+
+  async function removeProfileAvatar() {
+    const previous = readLocalAvatarRecord();
+    writeLocalAvatarRecord(null);
+    const fallbackUrl = getOAuthAvatarUrl() || previous?.fallbackUrl || null;
+    let synced = false;
+    if (isAuthenticated()) {
+      const res = await syncAvatarToProfile(fallbackUrl);
+      synced = res.synced;
+      if (!synced && state.profile) {
+        state.profile = { ...state.profile, avatar_url: fallbackUrl };
+      }
+    }
+    emit();
+    return { ok: true, synced, fallbackUrl };
+  }
+
+
   async function updateDisplayName(displayName) {
     const client = WIRD.getSupabaseClient();
     const clean = String(displayName || '').trim().slice(0, 120);
@@ -929,6 +1141,7 @@
 
   async function signOut() {
     const client = WIRD.getSupabaseClient();
+    writeGuestFlag(false);
     clearAuthCache();
     state.user = null;
     state.profile = null;
@@ -958,7 +1171,9 @@
     state.infoMessage = '';
     state.disabledReason = '';
     if (state.status !== 'authenticated') {
-      state.status = 'unauthenticated';
+      state.status = readGuestFlag() && state.status !== 'disabled' && state.status !== 'recovery'
+        ? 'guest'
+        : 'unauthenticated';
     }
     emit();
   }
@@ -974,6 +1189,10 @@
     getState,
     subscribe,
     canEnterApp,
+    isAuthenticated,
+    isGuest,
+    enterAsGuest,
+    exitGuestToSignIn,
     isOffline,
     isAdmin: () => state.profile?.role === 'admin' || state.profile?.role === 'super_admin',
     isSuperAdmin: () => state.profile?.role === 'super_admin',
@@ -985,6 +1204,12 @@
     sendPasswordReset,
     updatePassword,
     updateDisplayName,
+    getDisplayAvatarUrl,
+    hasCustomAvatar,
+    getLocalAvatarRecord,
+    applyLocalAvatarRecord,
+    setProfileAvatar,
+    removeProfileAvatar,
     verifySessionNow,
     signOut,
     clearPendingStatus,
