@@ -1229,6 +1229,17 @@
 }
 
 /* Hearts & gentle rewards (tracker) */
+/* Prayer done heart badge */
+.pill-heart { background: rgba(182, 93, 122, 0.14); color: var(--color-berry-dark); border-color: var(--border-accent); box-shadow: 0 6px 16px rgba(182, 93, 122, 0.22); font-weight: 800; padding-inline: 14px; }
+.pill-heart-pending { color: var(--color-berry-dark); border-color: var(--border-accent); background: rgba(182, 93, 122, 0.07); }
+[data-theme="dark"] .pill-heart-pending { color: var(--color-dusty-light); }
+[data-theme="dark"] .pill-heart { color: var(--color-dusty-light); }
+.prayer-heart { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFFDFB; color: #D81F3E; box-shadow: 0 3px 10px rgba(216, 31, 62, 0.35); flex-shrink: 0; animation: prayer-heart-pop 450ms ease; }
+.prayer-heart svg { width: 16px; height: 16px; }
+.prayer-heart-outline { background: rgba(182, 93, 122, 0.12); animation: none; opacity: 0.75; }
+.prayer-heart-plus { font-size: 0.72rem; font-weight: 800; color: #FFFDFB; background: #D81F3E; border-radius: 999px; padding: 1px 7px; }
+@keyframes prayer-heart-pop { 0% { transform: scale(0.6); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .prayer-heart { animation: none; } }
 .hearts-card { margin-bottom: 16px; background: var(--bg-soft-grad); }
 .hearts-card-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .hearts-big-heart { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #FFFDFB; background: var(--bg-primary-grad); box-shadow: 0 8px 20px rgba(182, 93, 122, 0.35); flex-shrink: 0; }
