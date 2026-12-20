@@ -108,7 +108,24 @@
     return slots;
   }
 
-  function buildSchedulePayload({ pState, appState, quranState, featuresState, now = new Date() } = {}) {
+  // Daily dhikr/hadith for the home-screen widget, from the app's own
+  // verified hadith library, rotating by day. Falls back to a salawat
+  // phrase when the library is not loaded yet.
+  function widgetDhikr(now = new Date()) {
+    const list = WIRD.HADITH_ITEMS || [];
+    if (list.length) {
+      const seed = now.getFullYear() * 372 + (now.getMonth() + 1) * 31 + now.getDate();
+      const h = list[seed % list.length];
+      return {
+        text: String(h.text || '').slice(0, 220),
+        source: [h.narrator, h.source].filter(Boolean).join(' — ').slice(0, 120)
+      };
+    }
+    const phrase = SALAWAT_PHRASES[now.getDate() % SALAWAT_PHRASES.length];
+    return { text: phrase.title, source: phrase.body };
+  }
+
+  function buildSchedulePayload({ pState, appState, quranState, featuresState, trackerState, now = new Date() } = {}) {
     const alarms = [];
     const pinnedStates = [];
     const nowMs = now.getTime();
@@ -117,6 +134,11 @@
     const pinnedEnabled = notif.pinnedEnabled !== false;
     const salawat = notif.salawat || {};
     const adhanTimesMs = [];
+    const prayerEvents = [];
+    const followUpCfg = notif.followUp || {};
+    const followUpEnabled = followUpCfg.enabled !== false;
+    const followUpDelay = Math.max(5, Math.min(180, Number(followUpCfg.delayMinutes ?? 30) || 30));
+    const followUpSnooze = Math.max(5, Math.min(180, Number(followUpCfg.snoozeMinutes ?? 30) || 30));
 
     let city = null;
     if (pState && WIRD.PrayerCalc && WIRD.CitiesData) {
@@ -151,6 +173,11 @@
           const time12 = calc.formatted12[key];
           const adhanMs = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, pMins, 0) - calc.tzOffset * 3600 * 1000;
           adhanTimesMs.push(adhanMs);
+          prayerEvents.push({
+            key, fullName, adhanMs,
+            dateKey: WIRD.Dates.getLocalDateKey(dt),
+            dayIndex: d, prayerIndex: idx
+          });
 
           if (pinnedEnabled && adhanMs > nowMs) {
             pinnedStates.push({ name: fullName, shortName: meta?.name || key, key, icon: meta?.icon || 'sun', at: adhanMs, timeText: time12, city: city.name, day: dayTimes });
@@ -202,6 +229,33 @@
           }
         });
       }
+    }
+
+    // Prayer follow-up («هل صليت؟»): one interactive reminder between each
+    // prayer and the next, never crowding the next prayer itself.
+    if (master && followUpEnabled) {
+      const sortedEvents = [...prayerEvents].sort((a, b) => a.adhanMs - b.adhanMs);
+      sortedEvents.forEach((ev, i) => {
+        const cfg = notif.prayers?.[ev.key];
+        if (cfg && !cfg.notify) return;
+        if (trackerState?.prayersLog?.[ev.dateKey]?.[ev.key]) return; // already prayed
+        let at = ev.adhanMs + followUpDelay * 60000;
+        const nextAt = sortedEvents[i + 1]?.adhanMs;
+        if (nextAt && at > nextAt - 15 * 60000) at = nextAt - 15 * 60000;
+        if (at <= ev.adhanMs + 5 * 60000) return; // gap too short to ask kindly
+        if (at <= nowMs + 5000) return;
+        alarms.push({
+          id: 50000 + ev.dayIndex * 10 + ev.prayerIndex,
+          at,
+          type: 'followup',
+          title: `وِرد | هل صليت ${ev.fullName}؟`,
+          body: 'تقبّل الله منك. إن صليت فسجّلها لتنال قلبًا في متابعة الأوراد، أو ذكّرني لاحقًا.',
+          route: 'tracker',
+          sound: 'default',
+          prayerKey: ev.key,
+          dateKey: ev.dateKey
+        });
+      });
     }
 
     // Salawat / dhikr reminders (device-local clock, quiet hours respected)
@@ -305,8 +359,14 @@
       generatedAt: nowMs,
       alarms: alarms.slice(0, 900),
       pinned: { enabled: pinnedEnabled, states: pinnedStates.slice(0, 80) },
-      adhanAudioUrl: master && notif.soundMode === 'adhan' && muezzin?.url ? muezzin.url : '',
-      adhanVolume: Math.max(0, Math.min(1, Number(pState?.adhan?.volume ?? 0.85)))
+      adhanAudioUrl: notif.soundMode === 'adhan' && muezzin?.url ? muezzin.url : '',
+      adhanVolume: Math.max(0, Math.min(1, Number(pState?.adhan?.volume ?? 0.85))),
+      followUp: { enabled: Boolean(master && followUpEnabled), delayMinutes: followUpDelay, snoozeMinutes: followUpSnooze },
+      widget: {
+        states: pinnedStates.slice(0, 80),
+        city: city ? city.name : '',
+        dhikr: widgetDhikr(now)
+      }
     };
   }
 
@@ -316,6 +376,7 @@
       appState: WIRD.Store?.getState?.(),
       quranState: WIRD.QuranStore?.getState?.(),
       featuresState: WIRD.FeaturesStore?.getState?.(),
+      trackerState: WIRD.PrayerStore?.getTrackerState?.(),
       now: new Date()
     });
   }
@@ -376,6 +437,23 @@
       scheduledCount: Number(nativeDiag.scheduledCount || 0),
       nextAlarmAt: Number(nativeDiag.nextAlarmAt || 0),
       notificationsEnabled: nativeDiag.notificationsEnabled !== false,
+      channelImportance: nativeDiag.channelImportanceAdhan !== undefined
+        ? nativeDiag.channelImportanceAdhan
+        : (nativeDiag.channelImportance && typeof nativeDiag.channelImportance === 'object'
+          ? nativeDiag.channelImportance.adhan
+          : nativeDiag.channelImportance),
+      channelSoundEnabled: nativeDiag.channelSoundEnabledAdhan,
+      dndFilter: Number(nativeDiag.dndFilter) >= 0 ? nativeDiag.dndFilter : undefined,
+      alarmVolume: nativeDiag.alarmVolume,
+      alarmVolumeMax: nativeDiag.alarmVolumeMax,
+      ringerMode: nativeDiag.ringerMode,
+      adhanAudioState: nativeDiag.adhanAudioState || (cachedAdhanAudioReady ? 'ready' : 'bundled'),
+      lastAdhanAt: Number(nativeDiag.lastAdhanAt || 0),
+      lastAdhanOk: nativeDiag.lastAdhanOk,
+      lastAdhanSource: nativeDiag.lastAdhanSource || '',
+      lastAdhanError: nativeDiag.lastAdhanError || '',
+      widgetPinSupported: Boolean(nativeDiag.widgetPinSupported),
+      widgetCount: Number(nativeDiag.widgetCount || 0),
       sdk: Number(nativeDiag.sdk || 0),
       lastSyncAt,
       lastSyncError: lastSyncError || nativeDiag.lastError || '',
@@ -463,6 +541,83 @@
     } catch (e) {
       lastSyncError = `testNotification: ${e?.message || e}`;
       return { ok: false, error: lastSyncError };
+    }
+  }
+
+  /** Test the adhan and verify audio actually started playing. */
+  async function testAdhan() {
+    if (!isNative()) return { ok: false, playing: false, error: 'ليس تطبيق أندرويد' };
+    const WN = getPlugin('WirdNotify');
+    if (!WN) return { ok: false, playing: false, error: 'إضافة WirdNotify غير موجودة في هذا الإصدار' };
+    const { display } = await refreshPermissionState();
+    if (display !== 'granted') return { ok: false, playing: false, error: `إذن الإشعارات غير ممنوح (${display})` };
+    scheduleSync();
+    try {
+      if (typeof WN.testAdhan === 'function') {
+        const res = await WN.testAdhan();
+        await refreshPermissionState();
+        return {
+          ok: Boolean(res?.ok && res?.playing),
+          playing: Boolean(res?.playing),
+          source: res?.source || '',
+          error: res?.error || ''
+        };
+      }
+      const res = await testNotification('adhan');
+      return { ok: res.ok, playing: res.ok, source: 'legacy', error: res.error || '' };
+    } catch (e) {
+      lastSyncError = `testAdhan: ${e?.message || e}`;
+      return { ok: false, playing: false, error: lastSyncError };
+    }
+  }
+
+  async function openChannelSettings(channel = 'adhan') {
+    const WN = getPlugin('WirdNotify');
+    if (WN && typeof WN.openChannelSettings === 'function') {
+      try { await WN.openChannelSettings({ channel }); return true; } catch (_) {}
+    }
+    await openAppSettings();
+    return false;
+  }
+
+  async function requestPinWidget() {
+    if (!isNative()) return { ok: false, supported: false, error: 'الويدجت متاح في تطبيق أندرويد' };
+    const WN = getPlugin('WirdNotify');
+    if (!WN || typeof WN.requestPinWidget !== 'function') {
+      return { ok: false, supported: false, error: 'إصدار التطبيق الحالي لا يدعم إضافة الويدجت من الداخل' };
+    }
+    scheduleSync();
+    try {
+      const res = await WN.requestPinWidget();
+      return { ok: Boolean(res?.ok), supported: Boolean(res?.supported), error: res?.error || '' };
+    } catch (e) {
+      return { ok: false, supported: false, error: e?.message || String(e) };
+    }
+  }
+
+  /**
+   * Apply «نعم، صليت» answers given from the native follow-up
+   * notification while the app was closed. Idempotent via hearts ledger.
+   */
+  async function consumeFollowUpActions() {
+    const WN = getPlugin('WirdNotify');
+    if (!WN || typeof WN.consumeFollowUpActions !== 'function') return 0;
+    try {
+      const res = await WN.consumeFollowUpActions();
+      const actions = Array.isArray(res?.actions) ? res.actions : [];
+      let applied = 0;
+      for (const a of actions) {
+        if (a?.prayerKey && a?.dateKey && WIRD.PrayerStore?.setPrayerCompleted) {
+          WIRD.PrayerStore.setPrayerCompleted(a.prayerKey, a.dateKey, true);
+          applied += 1;
+        }
+      }
+      if (applied && WIRD.Router?.getCurrentRoute?.() === 'tracker') {
+        WIRD.Router.renderCurrent();
+      }
+      return applied;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -628,6 +783,7 @@
     }
 
     await consumePendingRoute();
+    await consumeFollowUpActions();
     const route = WIRD.Router?.getCurrentRoute?.();
     if (['prayer', 'settings', 'friday'].includes(route)) {
       WIRD.Router.renderCurrent();
@@ -639,6 +795,7 @@
         refreshPermissionState().then(({ display: nextDisplay }) => {
           if (nextDisplay === 'granted') scheduleSync();
           consumePendingRoute();
+          consumeFollowUpActions();
           if (nextDisplay !== prev && ['prayer', 'settings', 'friday'].includes(WIRD.Router?.getCurrentRoute?.())) {
             WIRD.Router.renderCurrent();
           }
@@ -667,6 +824,11 @@
     openExactAlarmSettings,
     openBatterySettings,
     testNotification,
+    testAdhan,
+    openChannelSettings,
+    requestPinWidget,
+    consumeFollowUpActions,
+    widgetDhikr,
     scheduleSync,
     showImmediateNotification,
     buildSchedulePayload,

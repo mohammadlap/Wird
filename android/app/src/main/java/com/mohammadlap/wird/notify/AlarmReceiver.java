@@ -13,20 +13,30 @@ public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         int alarmId = intent != null ? intent.getIntExtra("alarmId", -1) : -1;
+        Exception fireError = null;
         try {
             JSONObject alarm = NotifyStore.findAlarm(context, alarmId);
             if (alarm != null) {
                 fire(context, alarm);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            fireError = e;
         } finally {
-            // Always keep the chain and the pinned notification alive.
+            // Always keep the chain, the pinned notification and the widget
+            // alive, each isolated so one failure cannot break the others.
             try {
                 NotifyStore.refreshPinned(context);
             } catch (Exception ignored) {}
             try {
                 NotifyStore.armNextAlarm(context);
             } catch (Exception ignored) {}
+            try {
+                NotifyStore.updateWidget(context);
+            } catch (Exception ignored) {}
+            // Recorded last so armNextAlarm's clearError does not wipe it.
+            if (fireError != null) {
+                NotifyStore.recordError(context, "alarmFire", fireError);
+            }
         }
     }
 
@@ -42,6 +52,16 @@ public class AlarmReceiver extends BroadcastReceiver {
             return; // refreshPinned in finally does the work
         }
 
+        if ("followup".equals(type)) {
+            int snoozeMinutes = alarm.optInt("snoozeMinutes", 0);
+            NotifyStore.postFollowUpNotification(context, title, body,
+                route == null || route.isEmpty() || "home".equals(route) ? "tracker" : route,
+                alarm.optString("prayerKey", ""),
+                alarm.optString("dateKey", ""),
+                id, snoozeMinutes);
+            return;
+        }
+
         if ("adhan".equals(type) && "adhan".equals(sound)) {
             Intent service = new Intent(context, AdhanService.class);
             service.putExtra("title", title);
@@ -51,7 +71,11 @@ public class AlarmReceiver extends BroadcastReceiver {
                 return;
             } catch (Exception e) {
                 // Fall through to a notification with the bundled tone.
-                NotifyStore.postNotification(context, id, NotifyStore.CH_ADHAN, title, body, route, true);
+                boolean posted = NotifyStore.postNotification(context, id, NotifyStore.CH_ADHAN,
+                    title, body, route, true);
+                NotifyStore.recordAdhanResult(context, posted, "channel",
+                    "foreground start failed: " + e.getClass().getSimpleName()
+                        + (posted ? "" : "; channel post failed"));
                 return;
             }
         }

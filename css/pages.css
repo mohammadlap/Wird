@@ -1227,3 +1227,20 @@
 @media (hover: none) and (pointer: coarse) {
   .tasbih-keyboard-hint { display: none; }
 }
+
+/* Hearts & gentle rewards (tracker) */
+.hearts-card { margin-bottom: 16px; background: var(--bg-soft-grad); }
+.hearts-card-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hearts-big-heart { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #FFFDFB; background: var(--bg-primary-grad); box-shadow: 0 8px 20px rgba(182, 93, 122, 0.35); flex-shrink: 0; }
+.hearts-big-heart svg { width: 30px; height: 30px; }
+.hearts-card-main { flex: 1; min-width: 140px; }
+.hearts-count { font-size: 1.9rem; font-weight: 800; line-height: 1.1; color: var(--color-berry-dark); }
+.hearts-count small { font-size: 0.95rem; font-weight: 700; }
+.hearts-level { font-size: 0.88rem; color: var(--text-secondary); margin-top: 2px; }
+.hearts-progress { height: 10px; border-radius: 999px; background: var(--bg-surface-muted); overflow: hidden; margin: 14px 0 8px; }
+.hearts-progress span { display: block; height: 100%; border-radius: 999px; background: var(--bg-primary-grad); transition: width 400ms ease; }
+.hearts-next { margin: 0; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.8; }
+.hearts-breakdown { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 0.82rem; color: var(--text-secondary); }
+.hearts-breakdown span { background: var(--bg-surface); border: 1px solid var(--border-subtle, rgba(182,93,122,0.18)); border-radius: 999px; padding: 4px 12px; }
+.hearts-note { margin: 10px 0 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.8; }
+.hearts-daily { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(182, 93, 122, 0.3); display: flex; flex-direction: column; gap: 8px; }

@@ -31,17 +31,20 @@
 [[headers]]
   for = "/css/*"
   [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
+    # Production filenames are content-fingerprinted by scripts/build.mjs.
+    Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
   for = "/js/*"
   [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
+    # Production filenames are content-fingerprinted by scripts/build.mjs.
+    Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
   for = "/data/*"
   [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
+    # Production filenames are content-fingerprinted by scripts/build.mjs.
+    Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
   for = "/assets/*"
@@ -55,3 +58,7 @@
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "geolocation=(), camera=(), microphone=()"
+    # Report-Only first: observe violations (OAuth avatar hosts, inline
+    # styles) in the browser console before enforcing. Origins below are
+    # exactly the ones referenced in the codebase.
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https://cdn.aladhan.com https://cdn.islamic.network https://cdn.mp3quran.net https://media.way2quran.com; connect-src 'self' https://unqcntxparpolotlzsuw.supabase.co wss://unqcntxparpolotlzsuw.supabase.co https://cdn.aladhan.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"

@@ -65,6 +65,11 @@
     if (WIRD.QuranListenAudio?.getState?.().playing) {
       WIRD.QuranListenAudio.pause();
     }
+    // Quran data is lazy-loaded by route; home's ayah-of-the-day audio may
+    // be the first thing that needs it.
+    if (!WIRD.QURAN_AYAHS && WIRD.Lazy) {
+      try { await WIRD.Lazy.loadScripts(['./data/quran-data.js']); } catch (_) {}
+    }
     const row = findAyahByGlobal(globalNo);
     if (!row) return;
 

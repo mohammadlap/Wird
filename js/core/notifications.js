@@ -42,7 +42,7 @@
     }
   }
 
-  async function showSystemNotification({ title, body = '', tag, url = './index.html' } = {}) {
+  async function showSystemNotification({ title, body = '', tag, url = './index.html', actions = null, data = null } = {}) {
     if (WIRD.Native?.isNative?.()) {
       return WIRD.Native.showImmediateNotification({ title, body, url });
     }
@@ -53,8 +53,9 @@
       badge: './assets/icons/icon-96.png',
       dir: 'rtl',
       lang: 'ar',
-      data: { url }
+      data: { url, ...(data || {}) }
     };
+    if (Array.isArray(actions) && actions.length) options.actions = actions;
     if (tag) options.tag = tag;
 
     try {

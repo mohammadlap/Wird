@@ -1,109 +1,46 @@
 /* ==========================================================================
    WIRD | وِرد — Offline-First PWA Service Worker
-   Precaches all app shell assets on install, uses Network-First with fast
-   cache fallback when online so updates appear cleanly and offline mode works
-   for every page and asset.
+   The production build injects the precache list (every dist asset, lazy
+   route bundles included) and a content-derived cache version below.
+   Navigations are network-first; fingerprinted static assets are
+   cache-first with background revalidation for unhashed files.
    ========================================================================== */
 
-const CACHE_VERSION = 'wird-cache-v1.5.4';
+const CACHE_VERSION = '__WIRD_CACHE_VERSION__'.startsWith('__')
+  ? 'wird-cache-dev'
+  : '__WIRD_CACHE_VERSION__';
 const FONT_CACHE = 'wird-fonts-v1';
 const ADHAN_CACHE = 'wird-adhan-audio-v1';
 
-const APP_SHELL_ASSETS = [
+// Injected by scripts/build.mjs from the real dist contents. When the repo
+// root is served directly (no build), fall back to the minimal shell and
+// let the fetch handler runtime-cache everything else on first use.
+const APP_SHELL_ASSETS = /*__WIRD_PRECACHE__*/ null;
+const PRECACHE_ASSETS = APP_SHELL_ASSETS || [
   './',
   './index.html',
   './offline.html',
   './404.html',
-  './manifest.json',
-  './css/tokens.css',
-  './css/layout.css',
-  './css/components.css',
-  './css/pages.css',
-  './css/quran.css',
-  './css/prayer.css',
-  './css/features.css',
-  './css/auth.css',
-  './data/tasbih-data.js',
-  './data/adhkar-data.js',
-  './data/hadiths-data.js',
-  './data/quran-data.js',
-  './data/cities-data.js',
-  './data/islamic-data.js',
-  './data/ayah-daily-data.js',
-  './data/quiz-friday-data.js',
-  './js/vendor/supabase.min.js',
-  './js/core/arabic.js',
-  './js/core/hijri.js',
-  './js/core/supabase-config.js',
-  './js/core/auth.js',
-  './js/core/notifications.js',
-  './js/core/storage.js',
-  './js/core/quran-storage.js',
-  './js/core/quran-motivation.js',
-  './js/core/prayer-calc.js',
-  './js/core/prayer-storage.js',
-  './js/core/features-storage.js',
-  './js/core/cloud-sync.js',
-  './js/core/admin-service.js',
-  './js/core/native-bridge.js',
-  './js/core/router.js',
-  './js/components/ui.js',
-  './js/components/theme-toggle.js',
-  './js/components/reminders.js',
-  './js/components/quran-audio.js',
-  './js/components/quran-listen-audio.js',
-  './js/components/adhan-player.js',
-  './js/pages/home.js',
-  './js/pages/quran-listen.js',
-  './js/pages/quran.js',
-  './js/pages/quran-journey.js',
-  './js/pages/prayer.js',
-  './js/pages/islamic-sections.js',
-  './js/pages/quiz.js',
-  './js/pages/friday.js',
-  './js/pages/tasbih.js',
-  './js/pages/adhkar.js',
-  './js/pages/hadith.js',
-  './js/pages/favorites.js',
-  './js/pages/stats.js',
-  './js/pages/search.js',
-  './js/pages/settings.js',
-  './js/pages/auth-gate.js',
-  './js/pages/account.js',
-  './js/pages/admin.js',
-  './js/app.js',
-  './assets/icons/logo.svg',
-  './assets/icons/icon.svg',
-  './assets/icons/icon-72.png',
-  './assets/icons/icon-96.png',
-  './assets/icons/icon-128.png',
-  './assets/icons/icon-144.png',
-  './assets/icons/icon-152.png',
-  './assets/icons/apple-touch-icon.png',
-  './assets/icons/icon-192.png',
-  './assets/icons/icon-384.png',
-  './assets/icons/icon-512.png',
-  './assets/icons/icon-maskable-512.png',
-  './assets/images/banner-morning.svg',
-  './assets/images/banner-evening.svg',
-  './assets/images/banner-night.svg',
-  './assets/images/banner-mosque.svg',
-  './assets/images/banner-hadith.svg',
-  './assets/images/banner-tasbih.svg'
+  './manifest.json'
 ];
+const CRITICAL_ASSETS = ['./', './index.html', './offline.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_VERSION)
-      .then((cache) =>
-        Promise.all(
-          APP_SHELL_ASSETS.map((asset) =>
-            cache.add(new Request(asset, { cache: 'no-cache' }))
-          )
-        )
-      )
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_VERSION).then(async (cache) => {
+      // One missing non-critical asset must not sink the whole install;
+      // the app shell itself is required for offline use.
+      const results = await Promise.allSettled(
+        PRECACHE_ASSETS.map((asset) => cache.add(new Request(asset, { cache: 'no-cache' })))
+      );
+      const failedCritical = PRECACHE_ASSETS.filter(
+        (asset, i) => CRITICAL_ASSETS.includes(asset) && results[i].status === 'rejected'
+      );
+      if (failedCritical.length) {
+        throw new Error(`Critical precache failed: ${failedCritical.join(', ')}`);
+      }
+      await self.skipWaiting();
+    })
   );
 });
 
@@ -156,7 +93,18 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification?.data?.url || './index.html#prayer';
+  const data = event.notification?.data || {};
+  let targetUrl = data.url || './index.html#prayer';
+  // Prayer follow-up actions («نعم، صليت» / «ذكّرني لاحقًا»): hand the
+  // answer to the app via the tracker route; it records it idempotently.
+  if (data.followUp && (event.action === 'prayed-yes' || event.action === 'prayed-snooze')) {
+    const q = new URLSearchParams({
+      followUp: event.action === 'prayed-yes' ? 'yes' : 'snooze',
+      prayer: data.followUp.prayerKey || '',
+      date: data.followUp.dateKey || ''
+    });
+    targetUrl = `./index.html#tracker?${q.toString()}`;
+  }
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
@@ -204,7 +152,11 @@ self.addEventListener('fetch', (event) => {
       caches.open(ADHAN_CACHE).then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
-        return fetch(req);
+        const res = await fetch(req);
+        if (res && (res.ok || res.type === 'opaque')) {
+          cache.put(req, res.clone()).catch(() => {});
+        }
+        return res;
       })
     );
     return;
@@ -233,29 +185,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin static assets: revalidate with server when online (prevents stale HTTP cache),
-  // instant Cache fallback when offline.
+  // Same-origin static assets: cache-first (CSS/JS/data filenames are
+  // content-fingerprinted in production), revalidating in the background
+  // so unhashed assets (images, icons) still refresh.
   if (req.cache === 'only-if-cached' && req.mode !== 'same-origin') return;
-  let networkReq = req;
-  try {
-    networkReq = new Request(req, { cache: 'no-cache' });
-  } catch (_) {
-    networkReq = req;
-  }
-
   event.respondWith(
-    fetch(networkReq)
-      .then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      })
-      .catch(async () => {
-        const cached = await caches.match(req, { ignoreSearch: true });
-        if (cached) return cached;
-        return caches.match('./offline.html');
-      })
+    caches.open(CACHE_VERSION).then(async (cache) => {
+      const cached = await cache.match(req, { ignoreSearch: true });
+      const network = fetch(req)
+        .then((res) => {
+          if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        })
+        .catch(() => null);
+      if (cached) {
+        event.waitUntil(network.catch(() => {}));
+        return cached;
+      }
+      const res = await network;
+      if (res) return res;
+      // Never answer a script/style/image request with HTML: that masks
+      // the real failure behind a MIME error.
+      return new Response('', { status: 504, statusText: 'Offline asset unavailable' });
+    })
   );
 });

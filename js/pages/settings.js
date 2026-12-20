@@ -7,7 +7,7 @@
 
   const WIRD = (global.WIRD = global.WIRD || {});
   WIRD.Pages = WIRD.Pages || {};
-  const APP_VERSION = '1.5.2';
+  const APP_VERSION = '1.5.4';
 
   function notifDiagHtml() {
     const native = WIRD.Native?.isNative?.();
@@ -23,8 +23,47 @@
       <strong style="color:var(--text);">تشخيص الإشعارات</strong> — إصدار التطبيق: ${APP_VERSION}<br>
       إضافة الإشعارات الأصلية: ${yn(st.hasWirdNotify)} • إذن الإشعارات: ${WIRD.Arabic.escapeHtml(st.display || '؟')} • إشعارات الهاتف مفعلة: ${yn(st.notificationsEnabled)}<br>
       المنبهات الدقيقة: ${WIRD.Arabic.escapeHtml(st.exactAlarm || '؟')} • تحسين البطارية يعيق التطبيق: ${yn(st.batteryOptimized)} • صوت الأذان جاهز: ${yn(st.adhanAudioReady)}<br>
-      منبهات مجدولة: ${Number(st.scheduledCount || 0)} • المنبه التالي: ${fmt(Number(st.nextAlarmAt || 0))} • آخر مزامنة: ${fmt(Number(st.lastSyncAt || 0))}
+      منبهات مجدولة: ${Number(st.scheduledCount || 0)} • المنبه التالي: ${fmt(Number(st.nextAlarmAt || 0))} • آخر مزامنة: ${fmt(Number(st.lastSyncAt || 0))}<br>
+      قناة الأذان: ${st.channelImportance === undefined ? '؟' : Number(st.channelImportance) >= 4 ? 'عالية ✓' : 'منخفضة/صامتة ✗'} • عدم الإزعاج: ${st.dndFilter === undefined ? '؟' : Number(st.dndFilter) > 1 ? 'مفعّل وقد يحجب الصوت' : 'غير مفعّل'} • صوت المنبه: ${st.alarmVolume === undefined ? '؟' : `${Number(st.alarmVolume)}/${Number(st.alarmVolumeMax || 0)}${Number(st.alarmVolume) === 0 ? ' (صامت!)' : ''}`} • ملف الأذان: ${WIRD.Arabic.escapeHtml(st.adhanAudioState || '؟')}${st.lastAdhanAt ? `<br>آخر تشغيل أذان: ${fmt(Number(st.lastAdhanAt))} • ${st.lastAdhanOk ? 'نجح ✓' : 'فشل ✗'}${st.lastAdhanSource ? ` (${WIRD.Arabic.escapeHtml(st.lastAdhanSource)})` : ''}${st.lastAdhanError ? ` — ${WIRD.Arabic.escapeHtml(st.lastAdhanError)}` : ''}` : ''}
       ${st.lastSyncError ? `<br><span style="color:#c0392b;">آخر خطأ: ${WIRD.Arabic.escapeHtml(st.lastSyncError)}</span>` : ''}
+    </div>`;
+  }
+
+  // Actionable guidance when a device setting would block the adhan.
+  function adhanGuidanceHtml() {
+    if (!WIRD.Native?.isNative?.()) return '';
+    const st = WIRD.Native.getNativeStatus ? WIRD.Native.getNativeStatus() : {};
+    const issues = [];
+    if (st.display !== 'granted' || st.notificationsEnabled === false) {
+      issues.push({ text: 'إذن الإشعارات غير مفعّل، فلن يصلك الأذان.', action: 'perm', label: 'تفعيل الإشعارات' });
+    }
+    if (st.exactAlarm && st.exactAlarm !== 'granted') {
+      issues.push({ text: 'إذن المنبهات الدقيقة غير مفعّل؛ قد يتأخر الأذان دقائق على بعض الهواتف.', action: 'exact', label: 'إذن المنبهات الدقيقة' });
+    }
+    if (st.batteryOptimized) {
+      issues.push({ text: 'تحسين البطارية يعيق وِرد؛ بعض الشركات (شاومي/هواوي/أوبو وغيرها) توقف التطبيق بالخلفية. اجعل وِرد «غير مقيد» واسمح له بالعمل بالخلفية والبدء التلقائي إن وجد الخيار.', action: 'battery', label: 'استثناء البطارية' });
+    }
+    if (st.channelImportance !== undefined && Number(st.channelImportance) < 4) {
+      issues.push({ text: 'قناة إشعارات الأذان مضبوطة على أهمية منخفضة أو صامتة من إعدادات الهاتف، فلن يُسمع الأذان.', action: 'channel', label: 'إعدادات قناة الأذان' });
+    }
+    if (st.channelSoundEnabled === false) {
+      issues.push({ text: 'صوت قناة الأذان معطّل من إعدادات الهاتف، فلن يُسمع الأذان حتى لو وصل الإشعار.', action: 'channel', label: 'إعدادات قناة الأذان' });
+    }
+    if (st.alarmVolume !== undefined && Number(st.alarmVolume) === 0) {
+      issues.push({ text: 'مستوى صوت المنبه في الهاتف صفر؛ ارفعه من أزرار الصوت أو إعدادات الصوت.', action: 'app-settings', label: 'إعدادات الهاتف' });
+    }
+    if (st.dndFilter !== undefined && Number(st.dndFilter) > 1) {
+      issues.push({ text: 'وضع عدم الإزعاج مفعّل وقد يحجب صوت الأذان؛ اسمح لوِرد أو لقناة الأذان بتجاوزه من إعدادات عدم الإزعاج.', action: 'channel', label: 'إعدادات قناة الأذان' });
+    }
+    if (st.adhanAudioState === 'failed') {
+      issues.push({ text: 'تعذّر تنزيل ملف أذان المؤذن المختار؛ سيُشغَّل التنبيه المدمج بدلًا منه حتى ينجح التنزيل عند الاتصال بالإنترنت وفتح التطبيق.', action: '', label: '' });
+    }
+    if (!issues.length) {
+      return `<div style="margin-top:10px;padding:10px 12px;border:1px solid rgba(46,160,90,0.35);border-radius:12px;font-size:0.8rem;line-height:1.9;">فحص الأذان: لا موانع ظاهرة على هذا الجهاز ✓ جرّب زر «تجربة الأذان» للتأكد من سماع الصوت فعليًا. إن أوقفت التطبيق قسرًا من إعدادات الهاتف فلن يعمل أي منبه حتى تفتحه من جديد، وهذا قيد من نظام أندرويد.</div>`;
+    }
+    return `<div style="margin-top:10px;padding:10px 12px;border:1px solid rgba(192,57,43,0.4);border-radius:12px;font-size:0.8rem;line-height:1.9;">
+      <strong>فحص الأذان: وجدنا ما قد يمنع وصوله</strong>
+      ${issues.map((i) => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;"><span>${WIRD.Arabic.escapeHtml(i.text)}</span>${i.action ? `<button type="button" class="btn btn-secondary btn-sm" data-adhan-guidance="${i.action}">${WIRD.Arabic.escapeHtml(i.label)}</button>` : ''}</div>`).join('')}
     </div>`;
   }
 
@@ -131,6 +170,7 @@
                 : 'في المتصفح تصل التذكيرات أثناء فتح التطبيق؛ الإشعارات الكاملة مع الأذان والإشعار المثبت تعمل في تطبيق أندرويد.'}
             </p>
             ${notifDiagHtml()}
+            ${adhanGuidanceHtml()}
             <div style="height:12px;"></div>
             <div class="settings-list">
               <div class="setting-row">
@@ -181,6 +221,30 @@
                   <option value="120" ${Number(salawat.intervalMinutes) === 120 ? 'selected' : ''}>كل ساعتين</option>
                 </select>
               </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>سؤال متابعة الصلاة «هل صليت؟»</h4>
+                  <p>إشعار تفاعلي بعد كل صلاة: «نعم، صليت» يسجّلها في متابعة الأوراد ويمنحك قلبًا، و«ذكّرني لاحقًا» يؤجل التذكير</p>
+                </div>
+                <label class="switch" aria-label="تفعيل سؤال متابعة الصلاة">
+                  <input type="checkbox" id="notif-followup" ${(notif.followUp?.enabled !== false) ? 'checked' : ''} />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+                <div class="input-group">
+                  <label class="input-label" for="notif-followup-delay">متى يصلك السؤال بعد دخول الوقت؟</label>
+                  <select id="notif-followup-delay" class="select-field">
+                    ${[15, 30, 45, 60].map((m) => `<option value="${m}" ${Number(notif.followUp?.delayMinutes ?? 30) === m ? 'selected' : ''}>بعد ${m} دقيقة</option>`).join('')}
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label class="input-label" for="notif-followup-snooze">عند «ذكّرني لاحقًا» أعد التذكير بعد</label>
+                  <select id="notif-followup-snooze" class="select-field">
+                    ${[10, 15, 30, 45, 60].map((m) => `<option value="${m}" ${Number(notif.followUp?.snoozeMinutes ?? 30) === m ? 'selected' : ''}>${m} دقيقة</option>`).join('')}
+                  </select>
+                </div>
+              </div>
             </div>
             <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span class="pill ${notifDiag.pillClass}">${WIRD.Arabic.escapeHtml(notifDiag.label)}</span>
@@ -199,6 +263,18 @@
             </div>` : ''}
           </section>`;
         })() : ''}
+
+        <!-- Home Screen Widget -->
+        <section class="card" id="settings-widget-card">
+          <h3 style="margin:0 0 4px;font-size:1rem;">ويدجت الشاشة الرئيسية</h3>
+          <p style="margin:0 0 10px;font-size:0.82rem;color:var(--text-muted);line-height:1.9;">
+            ويدجت مستقل عن الإشعار المثبت يعرض الصلاة القادمة وعدّاد الوقت المتبقي وذكرًا أو حديثًا يوميًا، ويعمل دون إنترنت من آخر مواقيت محفوظة.
+            ${WIRD.Native?.isNative?.()
+              ? 'اضغط الزر التالي إن دعم هاتفك الإضافة المباشرة، أو: اضغط مطولًا على مكان فارغ في الشاشة الرئيسية ← الويدجت/الأدوات ← وِرد ← اسحبه إلى الشاشة، ثم كبّره أو صغّره بسحب حوافه.'
+              : 'الويدجت متاح في تطبيق أندرويد: من الشاشة الرئيسية اضغط مطولًا على مكان فارغ ← الويدجت/الأدوات ← وِرد ← اسحبه إلى الشاشة.'}
+          </p>
+          ${WIRD.Native?.isNative?.() ? '<button type="button" class="btn btn-primary btn-sm" id="widget-pin-btn">إضافة الويدجت إلى الشاشة الرئيسية</button>' : ''}
+        </section>
 
         <!-- Daily Goals -->
         <section class="card">
@@ -380,16 +456,68 @@
       }
       render();
     });
+    root.querySelector('#notif-followup')?.addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.followUp = s.notifications.followUp || {};
+        s.notifications.followUp.enabled = enabled;
+      });
+      if (enabled) await ensurePermThenRender();
+      else { WIRD.Notify.toast('تم إيقاف سؤال متابعة الصلاة'); render(); }
+    });
+    root.querySelector('#notif-followup-delay')?.addEventListener('change', (e) => {
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.followUp = s.notifications.followUp || {};
+        s.notifications.followUp.delayMinutes = Number(e.target.value);
+      });
+      WIRD.Notify.toast('تم حفظ توقيت سؤال المتابعة', 'success');
+    });
+    root.querySelector('#notif-followup-snooze')?.addEventListener('change', (e) => {
+      WIRD.PrayerStore.updatePrayerState((s) => {
+        s.notifications.followUp = s.notifications.followUp || {};
+        s.notifications.followUp.snoozeMinutes = Number(e.target.value);
+      });
+      WIRD.Notify.toast('تم حفظ مدة التأجيل', 'success');
+    });
+    root.querySelectorAll('[data-adhan-guidance]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.getAttribute('data-adhan-guidance');
+        if (action === 'perm') await ensurePermThenRender();
+        else if (action === 'exact') await WIRD.Native?.openExactAlarmSettings?.();
+        else if (action === 'battery') await WIRD.Native?.openBatterySettings?.();
+        else if (action === 'channel') await WIRD.Native?.openChannelSettings?.('adhan');
+        else await WIRD.Native?.openAppSettings?.();
+      });
+    });
+    root.querySelector('#widget-pin-btn')?.addEventListener('click', async () => {
+      const res = await WIRD.Native.requestPinWidget();
+      if (res.ok) {
+        WIRD.Notify.toast('وافق على إضافة الويدجت في نافذة النظام، ثم عد إلى الشاشة الرئيسية', 'success', 5000);
+      } else {
+        WIRD.Notify.toast(
+          res.supported === false
+            ? 'هاتفك لا يدعم الإضافة المباشرة: اضغط مطولًا على الشاشة الرئيسية ← الويدجت ← وِرد واسحبه إلى الشاشة'
+            : `تعذرت إضافة الويدجت: ${res.error || 'سبب غير معروف'}`,
+          'warning', 6500);
+      }
+    });
     root.querySelector('#notif-test-adhan-btn')?.addEventListener('click', async () => {
       const perm = await WIRD.Reminders.requestNotificationPermission();
       if (perm !== 'granted') { WIRD.Reminders.notifyPermissionStatus(perm); render(); return; }
       if (WIRD.Native?.isNative?.()) {
-        WIRD.Native.scheduleSync?.();
-        const res = await WIRD.Native.testNotification('adhan');
-        const ok = res === true || res?.ok;
-        WIRD.Notify.toast(ok ? 'بدأت تجربة الأذان، ويمكنك إيقافه من الإشعار' : `تعذر بدء تجربة الأذان: ${res?.error || 'سبب غير معروف'}`, ok ? 'success' : 'warning', 6000);
+        WIRD.Notify.toast('جارٍ اختبار الأذان والتحقق من تشغيل الصوت فعليًا…', 'default', 3000);
+        const res = await WIRD.Native.testAdhan();
+        WIRD.Notify.toast(
+          res.ok
+            ? `الأذان يعمل ويُسمع الآن${res.source === 'bundled' ? ' (بالنغمة المدمجة لأن ملف المؤذن غير جاهز بعد)' : ''}، ويمكنك إيقافه من الإشعار`
+            : `لم يبدأ صوت الأذان: ${res.error || 'سبب غير معروف'} — راجع فحص الأذان أعلاه`,
+          res.ok ? 'success' : 'warning', 7000);
+        render();
       } else {
-        await WIRD.AdhanPlayer.playAdhan(null, 'تجربة الأذان');
+        const res = await WIRD.AdhanPlayer.playAdhan(null, 'تجربة الأذان');
+        if (res && res.ok === false) {
+          WIRD.Notify.toast('لم يبدأ الصوت؛ تحقق من مستوى الصوت واسمح بتشغيل الصوت في المتصفح', 'warning', 5000);
+        }
       }
     });
     root.querySelector('#notif-perm-btn')?.addEventListener('click', async () => {

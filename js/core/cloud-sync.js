@@ -267,6 +267,7 @@
       if (Array.isArray(deeds) && deeds.length > 0) return true;
     }
     if ((tracker.favoriteDuas?.length || 0) > 0 || (tracker.favoriteNames?.length || 0) > 0) return true;
+    if (Object.keys(tracker.hearts?.ledger || {}).length > 0) return true;
 
     if (Number(features.quiz?.stats?.roundsCompleted || 0) > 0) return true;
     if ((features.quiz?.seenIds?.length || 0) > 0 || (features.quiz?.history?.length || 0) > 0) return true;
@@ -529,13 +530,19 @@
       charityLog[d] = unionPrimitive(local.charityLog?.[d], cloud.charityLog?.[d]);
     }
 
+    const newerTracker = parseMs(cloud.updatedAt) > parseMs(local.updatedAt) ? cloud : local;
     return {
       updatedAt: new Date().toISOString(),
       prayersLog,
       fastingDates: unionPrimitive(local.fastingDates, cloud.fastingDates).sort(),
       charityLog,
+      zakatPrefs: clone(newerTracker.zakatPrefs || def.zakatPrefs),
       favoriteDuas: unionPrimitive(local.favoriteDuas, cloud.favoriteDuas),
-      favoriteNames: unionPrimitive(local.favoriteNames, cloud.favoriteNames)
+      favoriteNames: unionPrimitive(local.favoriteNames, cloud.favoriteNames),
+      hearts: {
+        ledger: { ...(cloud.hearts?.ledger || {}), ...(local.hearts?.ledger || {}) },
+        seededAt: local.hearts?.seededAt || cloud.hearts?.seededAt || null
+      }
     };
   }
 

@@ -1,9 +1,8 @@
 name: Build Android APK
 
+# Manual only: the user reviews the web version first and approves the
+# APK build explicitly, so pushing to main must not build an APK.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:

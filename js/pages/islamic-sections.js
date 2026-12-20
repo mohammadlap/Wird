@@ -200,9 +200,22 @@
   }
 
   /* ==================== 3. متابعة العبادات (Worship Tracker) ==================== */
+  let handledFollowUpParam = '';
   function renderTracker() {
     const root = document.getElementById('page-tracker');
     if (!root) return;
+
+    // Answer arriving from a web notification action (service worker).
+    const params = WIRD.Router?.getParams?.() || {};
+    const paramKey = `${params.followUp || ''}:${params.prayer || ''}:${params.date || ''}`;
+    if (params.followUp && params.prayer && params.date && handledFollowUpParam !== paramKey) {
+      handledFollowUpParam = paramKey;
+      if (params.followUp === 'yes') {
+        WIRD.PrayerStore.setPrayerCompleted(params.prayer, params.date, true);
+      } else if (params.followUp === 'snooze' && WIRD.AdhanPlayer?.snoozeFollowUp) {
+        WIRD.AdhanPlayer.snoozeFollowUp(params.prayer, params.date);
+      }
+    }
 
     const todayKey = WIRD.Dates.getLocalDateKey();
     const state = WIRD.Store.getState();
@@ -217,14 +230,51 @@
     const tasbihToday = Number(state.dailyLogs?.[todayKey]?.tasbih || 0);
     const tasbihGoal = Number(state.settings?.dailyTasbihGoal || 100);
 
+    const hearts = WIRD.Hearts ? WIRD.Hearts.getSummary() : null;
+    const dailyWird = WIRD.Hearts ? WIRD.Hearts.dailyWirdProgress(todayKey) : null;
+    const dailyHeartEarned = WIRD.Hearts ? WIRD.Hearts.hasHeart('daily', 'wird', todayKey) : false;
+
     root.innerHTML = `
       <section class="section-header">
         <div>
-          <h1 class="section-title">${WIRD.UI.icon('check')} <span>متابعة العبادات اليومية</span></h1>
+          <h1 class="section-title">${WIRD.UI.icon('check')} <span>متابعة الأوراد والعبادات اليومية</span></h1>
           <p class="section-subtitle">${WIRD.Arabic.escapeHtml(WIRD.Dates.formatHijriDate())}</p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="tracker-goto-stats">الإحصائيات التفصيلية</button>
       </section>
+
+      ${hearts ? `
+      <section class="card hearts-card" aria-label="قلوب وِرد والمكافآت">
+        <div class="hearts-card-head">
+          <span class="hearts-big-heart" aria-hidden="true">${WIRD.UI.icon('heartFilled')}</span>
+          <div class="hearts-card-main">
+            <div class="hearts-count">${WIRD.Arabic.formatNumber(hearts.total)} <small>قلب</small></div>
+            <div class="hearts-level">مستواك: <strong>${WIRD.Arabic.escapeHtml(hearts.current.name)}</strong>${hearts.today ? ` • قلوب اليوم: ${WIRD.Arabic.formatNumber(hearts.today)}` : ''}</div>
+          </div>
+          <span class="pill pill-berry">${WIRD.Arabic.escapeHtml(hearts.current.reward)}</span>
+        </div>
+        ${hearts.next ? `
+          <div class="hearts-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${hearts.next.at}" aria-valuenow="${hearts.total}" aria-label="التقدم نحو المكافأة التالية">
+            <span style="width:${hearts.pct}%"></span>
+          </div>
+          <p class="hearts-next">بقي ${WIRD.Arabic.formatNumber(hearts.remaining)} قلبًا لتصل إلى «${WIRD.Arabic.escapeHtml(hearts.next.name)}» (${WIRD.Arabic.formatNumber(hearts.next.at)} قلبًا) — ${WIRD.Arabic.escapeHtml(hearts.next.reward)}</p>
+        ` : '<p class="hearts-next">بلغت أعلى مستوى حاليًا، بارك الله في مداومتك.</p>'}
+        <div class="hearts-breakdown">
+          <span>الصلوات: ${WIRD.Arabic.formatNumber(hearts.byType.prayer)}</span>
+          <span>الأذكار: ${WIRD.Arabic.formatNumber(hearts.byType.dhikr)}</span>
+          <span>الورد اليومي: ${WIRD.Arabic.formatNumber(hearts.byType.daily)}</span>
+        </div>
+        <p class="hearts-note">قلب لكل صلاة تؤديها، ولكل ذكر تتمّه، وقلب إضافي عند إتمام وردك اليومي. هذه القلوب تشجيع خاص بينك وبين ربك، لا منافسة فيها ولا ترتيب.</p>
+        ${dailyWird ? `
+          <div class="hearts-daily">
+            <strong>ورد اليوم ${dailyHeartEarned ? '— أتممته ونلت قلبه ✓' : ''}</strong>
+            ${dailyWird.parts.map((part) => `
+              <div class="session-row">
+                <span>${part.complete ? '✓' : '○'} ${WIRD.Arabic.escapeHtml(part.label)}</span>
+                <span class="pill ${part.complete ? 'pill-success' : ''}">${WIRD.Arabic.formatNumber(Math.min(part.done, part.goal))} / ${WIRD.Arabic.formatNumber(part.goal)}</span>
+              </div>`).join('')}
+          </div>` : ''}
+      </section>` : ''}
 
       <section class="card" style="margin-bottom:16px;">
         <div class="section-header" style="margin-bottom:12px;">

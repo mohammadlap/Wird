@@ -40,7 +40,7 @@
   let modalReturnFocus = null;
   let modalKeyHandler = null;
 
-  function openModal({ title, bodyHtml, actionsHtml = '', onMount = null, dialogClass = '' }) {
+  function openModal({ title, bodyHtml, actionsHtml = '', onMount = null, dialogClass = '', initialFocus = 'input' }) {
     const backdrop = document.getElementById('modal-backdrop');
     const dialogEl = backdrop?.querySelector('.modal-dialog');
     const titleEl = document.getElementById('modal-title');
@@ -73,8 +73,17 @@
         )
       ).filter((el) => el.offsetParent !== null);
     if (!backdrop.contains(document.activeElement)) {
-      const firstInput = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea');
-      (firstInput || focusables()[0])?.focus?.();
+      if (initialFocus === 'none') {
+        // Focus the dialog itself (never a text field), so mobile
+        // keyboards stay closed until the user taps a field.
+        if (dialogEl) {
+          dialogEl.setAttribute('tabindex', '-1');
+          dialogEl.focus?.({ preventScroll: true });
+        }
+      } else {
+        const firstInput = backdrop.querySelector('.modal-body input, .modal-body select, .modal-body textarea');
+        (firstInput || focusables()[0])?.focus?.();
+      }
     }
     if (modalKeyHandler) document.removeEventListener('keydown', modalKeyHandler, true);
     modalKeyHandler = (e) => {

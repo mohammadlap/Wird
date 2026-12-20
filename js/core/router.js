@@ -7,36 +7,51 @@
 
   const WIRD = (global.WIRD = global.WIRD || {});
 
+  // Heavy routes declare a lazy bundle. Bundles remain in the Service
+  // Worker precache, so first visit works offline after install.
+  const QURAN_BUNDLE = ['./data/quran-data.js'];
+  const ISLAMIC_BUNDLE = ['./js/pages/islamic-sections.js'];
+  const QUIZ_BUNDLE = ['./data/quiz-friday-data.js'];
+
   const ROUTES = {
     home: { title: 'الرئيسية', render: () => WIRD.Pages.Home.render() },
-    quran: { title: 'القرآن الكريم', render: () => WIRD.Pages.Quran.render() },
-    'quran-journey': { title: 'رحلتي مع القرآن', render: () => WIRD.Pages.QuranJourney.render() },
+    quran: {
+      title: 'القرآن الكريم',
+      load: [...QURAN_BUNDLE, './js/components/quran-listen-audio.js', './js/pages/quran-listen.js', './js/pages/quran.js'],
+      render: () => WIRD.Pages.Quran.render()
+    },
+    'quran-journey': {
+      title: 'رحلتي مع القرآن',
+      load: [...QURAN_BUNDLE, './js/pages/quran-journey.js'],
+      render: () => WIRD.Pages.QuranJourney.render()
+    },
     tasbih: { title: 'المسبحة الإلكترونية', render: () => WIRD.Pages.Tasbih.render() },
-    adhkar: { title: 'مكتبة الأذكار', render: () => WIRD.Pages.Adhkar.render() },
-    duas: { title: 'الأدعية المأثورة', render: () => WIRD.Pages.Duas.render() },
+    adhkar: { title: 'مكتبة الأذكار', load: ['./js/pages/adhkar.js'], render: () => WIRD.Pages.Adhkar.render() },
+    duas: { title: 'الأدعية المأثورة', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Duas.render() },
     prayer: { title: 'مواقيت الصلاة', render: () => WIRD.Pages.Prayer.render() },
-    qibla: { title: 'اتجاه القبلة', render: () => WIRD.Pages.Qibla.render() },
-    tracker: { title: 'متابعة العبادات', render: () => WIRD.Pages.Tracker.render() },
-    hadith: { title: 'الأحاديث النبوية', render: () => WIRD.Pages.Hadith.render() },
-    names: { title: 'أسماء الله الحسنى', render: () => WIRD.Pages.Names.render() },
-    seerah: { title: 'السيرة النبوية', render: () => WIRD.Pages.Seerah.render() },
-    library: { title: 'المكتبة الإسلامية', render: () => WIRD.Pages.Library.render() },
-    quiz: { title: 'اختبر معلوماتك الإسلامية', render: () => WIRD.Pages.Quiz.render() },
-    calendar: { title: 'التقويم الهجري', render: () => WIRD.Pages.Calendar.render() },
-    fasting: { title: 'الصيام', render: () => WIRD.Pages.Fasting.render() },
-    friday: { title: 'تذكير يوم الجمعة', render: () => WIRD.Pages.Friday.render() },
-    zakat: { title: 'الزكاة', render: () => WIRD.Pages.Zakat.render() },
-    charity: { title: 'الصدقة والأعمال الخيرية', render: () => WIRD.Pages.Charity.render() },
-    favorites: { title: 'المفضلة', render: () => WIRD.Pages.Favorites.render() },
-    stats: { title: 'الإحصائيات والإنجازات', render: () => WIRD.Pages.Stats.render() },
-    search: { title: 'البحث الشامل', render: () => WIRD.Pages.Search.render() },
-    settings: { title: 'الإعدادات', render: () => WIRD.Pages.Settings.render() },
-    account: { title: 'الحساب الشخصي', render: () => WIRD.Pages.Account.render() },
-    admin: { title: 'لوحة الإدارة', render: () => WIRD.Pages.Admin.render() }
+    qibla: { title: 'اتجاه القبلة', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Qibla.render() },
+    tracker: { title: 'متابعة الأوراد', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Tracker.render() },
+    hadith: { title: 'الأحاديث النبوية', load: ['./js/pages/hadith.js'], render: () => WIRD.Pages.Hadith.render() },
+    names: { title: 'أسماء الله الحسنى', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Names.render() },
+    seerah: { title: 'السيرة النبوية', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Seerah.render() },
+    library: { title: 'المكتبة الإسلامية', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Library.render() },
+    quiz: { title: 'اختبر معلوماتك الإسلامية', load: [...QUIZ_BUNDLE, './js/pages/quiz.js'], render: () => WIRD.Pages.Quiz.render() },
+    calendar: { title: 'التقويم الهجري', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Calendar.render() },
+    fasting: { title: 'الصيام', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Fasting.render() },
+    friday: { title: 'تذكير يوم الجمعة', load: [...QUIZ_BUNDLE, './js/pages/friday.js'], render: () => WIRD.Pages.Friday.render() },
+    zakat: { title: 'الزكاة', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Zakat.render() },
+    charity: { title: 'الصدقة والأعمال الخيرية', load: ISLAMIC_BUNDLE, render: () => WIRD.Pages.Charity.render() },
+    favorites: { title: 'المفضلة', load: ['./js/pages/favorites.js'], render: () => WIRD.Pages.Favorites.render() },
+    stats: { title: 'الإحصائيات والإنجازات', load: ['./js/pages/stats.js'], render: () => WIRD.Pages.Stats.render() },
+    search: { title: 'البحث الشامل', load: [...QURAN_BUNDLE, './js/pages/search.js'], render: () => WIRD.Pages.Search.render() },
+    settings: { title: 'الإعدادات', load: ['./js/pages/settings.js'], render: () => WIRD.Pages.Settings.render() },
+    account: { title: 'الحساب الشخصي', load: ['./js/pages/account.js'], render: () => WIRD.Pages.Account.render() },
+    admin: { title: 'لوحة الإدارة', load: ['./js/pages/admin.js'], render: () => WIRD.Pages.Admin.render() }
   };
 
   let currentRoute = 'home';
   let currentParams = {};
+  let renderToken = 0;
 
   function parseHash() {
     const raw = (global.location.hash || '#home').replace(/^#/, '');
@@ -72,7 +87,7 @@
      More sheet rest it on "More" (their group), so it never gets stuck.
      Opening the More sheet does not move it; closing returns to the
      current route's tab because it never left. */
-  const BOTTOM_TAB_ROUTES = ['home', 'quran', 'tasbih', 'favorites'];
+  const BOTTOM_TAB_ROUTES = ['home', 'quran', 'tasbih', 'tracker'];
   let tabBarX = null;
   let tabBarTarget = null;
   let tabBarAnimFrame = null;
@@ -190,7 +205,7 @@
       const target = el.getAttribute('data-nav-route');
       const isMoreMatch =
         target === 'more' &&
-        !['home', 'quran', 'tasbih', 'favorites'].includes(routeName);
+        !['home', 'quran', 'tasbih', 'tracker'].includes(routeName);
       const isActive = target === routeName || isMoreMatch;
       el.classList.toggle('active', isActive);
       if (target === routeName) el.setAttribute('aria-current', 'page');
@@ -214,7 +229,25 @@
     return updateTabBar(routeName);
   }
 
-  function renderCurrent() {
+  function showRouteLoading(wrapper, routeTitle) {
+    wrapper.innerHTML =
+      '<div class="route-loading" role="status" aria-live="polite">' +
+      '<span class="route-loading-spinner" aria-hidden="true"></span>' +
+      `<p>جارٍ تحميل ${routeTitle}…</p></div>`;
+  }
+
+  function showRouteError(wrapper, routeName) {
+    wrapper.innerHTML =
+      '<div class="route-loading route-loading--error" role="alert">' +
+      '<p>تعذّر تحميل هذا القسم. تحقق من الاتصال ثم حاول مرة أخرى.</p>' +
+      '<button type="button" class="btn btn-primary" data-route-retry>إعادة المحاولة</button></div>';
+    wrapper.querySelector('[data-route-retry]')?.addEventListener('click', () => {
+      if (currentRoute === routeName) renderCurrent();
+    });
+  }
+
+  async function renderCurrent() {
+    const token = ++renderToken;
     const { routeName, params } = parseHash();
     currentRoute = routeName;
     currentParams = params;
@@ -233,9 +266,29 @@
     wrapper.className = 'page-view' + (slideDirection ? ` page-enter-from-${slideDirection}` : '');
     wrapper.id = `page-${routeName}`;
     container.appendChild(wrapper);
-
-    ROUTES[routeName].render();
     global.scrollTo({ top: 0, behavior: 'auto' });
+
+    const route = ROUTES[routeName];
+    if (route.load?.length && WIRD.Lazy) {
+      const needsLoad = route.load.some((src) => !WIRD.Lazy.isLoaded(src));
+      if (needsLoad) showRouteLoading(wrapper, route.title);
+      try {
+        await WIRD.Lazy.loadScripts(route.load);
+      } catch (_) {
+        if (token === renderToken) showRouteError(wrapper, routeName);
+        return;
+      }
+      // A newer navigation (or auth change) superseded this render.
+      if (token !== renderToken || currentRoute !== routeName) return;
+      if (WIRD.Auth && !WIRD.Auth.canEnterApp()) {
+        container.innerHTML = '';
+        WIRD.Pages.AuthGate?.render?.();
+        return;
+      }
+      wrapper.innerHTML = '';
+    }
+
+    route.render();
   }
 
   function init() {

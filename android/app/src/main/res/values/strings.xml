@@ -4,4 +4,6 @@
     <string name="title_activity_main">وِرد | WIRD</string>
     <string name="package_name">com.mohammadlap.wird</string>
     <string name="custom_url_scheme">com.mohammadlap.wird</string>
+    <string name="widget_label">وِرد | الصلاة القادمة</string>
+    <string name="widget_description">الصلاة القادمة مع عدّ تنازلي وذكر يومي</string>
 </resources>

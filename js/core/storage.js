@@ -197,6 +197,9 @@
         targetReachedNow = true;
       }
     });
+    if (targetReachedNow && WIRD.Hearts?.checkDailyWird) {
+      WIRD.Hearts.checkDailyWird();
+    }
     return { state, targetReachedNow };
   }
 
@@ -335,6 +338,9 @@
         }
       }
     });
+    if (justCompleted && WIRD.Hearts?.awardDhikr) {
+      WIRD.Hearts.awardDhikr(dhikrId);
+    }
     return { state, justCompleted };
   }
 

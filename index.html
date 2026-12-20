@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>وِرد | WIRD — المسبحة الذكية والأذكار الإسلامية</title>
   <meta name="description" content="تطبيق وِرد (WIRD): منصة إسلامية للمسبحة الإلكترونية والأذكار اليومية والأحاديث النبوية الصحيحة بتجربة عصرية تعمل دون إنترنت." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="وِرد | WIRD" />
+  <meta property="og:locale" content="ar_AR" />
+  <meta property="og:title" content="وِرد | WIRD — المسبحة الذكية والأذكار الإسلامية" />
+  <meta property="og:description" content="منصة إسلامية للمسبحة الإلكترونية والأذكار اليومية والقرآن الكريم ومواقيت الصلاة، تعمل دون اتصال." />
+  <meta property="og:image" content="./assets/icons/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="وِرد | WIRD — المسبحة الذكية والأذكار الإسلامية" />
+  <meta name="twitter:description" content="منصة إسلامية للمسبحة الإلكترونية والأذكار اليومية والقرآن الكريم ومواقيت الصلاة، تعمل دون اتصال." />
+  <meta name="twitter:image" content="./assets/icons/icon-512.png" />
 
   <!-- PWA & Mobile App Capabilities -->
   <meta name="theme-color" content="#B65D7A" />
@@ -25,21 +35,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" />
 
   <!-- Apply Saved Theme Immediately Before Paint -->
-  <script>
-    (function () {
-      try {
-        var raw = localStorage.getItem('wird_app_state');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && parsed.theme === 'dark') {
-            document.documentElement.setAttribute('data-theme', 'dark');
-            var m = document.querySelector('meta[name="theme-color"]');
-            if (m) m.setAttribute('content', '#2A212F');
-          }
-        }
-      } catch (_) {}
-    })();
-  </script>
+  <script src="./js/core/theme-init.js"></script>
 
   <!-- Stylesheets -->
   <link rel="stylesheet" href="./css/tokens.css" />
@@ -302,9 +298,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="17.5" cy="7.5" r="2"/><circle cx="19" cy="13" r="2"/><circle cx="15.5" cy="18" r="2"/><circle cx="8.5" cy="18" r="2"/><circle cx="5" cy="13" r="2"/><circle cx="6.5" cy="7.5" r="2"/><path d="M12 19v3"/></svg>
         <span>المسبحة</span>
       </button>
-      <button type="button" class="bottom-nav-item" data-nav-route="favorites">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span>المفضلة</span>
+      <button type="button" class="bottom-nav-item" data-nav-route="tracker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        <span>متابعة الأوراد</span>
       </button>
       <button type="button" class="bottom-nav-item" data-nav-route="more">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
@@ -334,11 +330,9 @@
   <script defer src="./data/tasbih-data.js"></script>
   <script defer src="./data/adhkar-data.js"></script>
   <script defer src="./data/hadiths-data.js"></script>
-  <script defer src="./data/quran-data.js"></script>
   <script defer src="./data/cities-data.js"></script>
   <script defer src="./data/islamic-data.js"></script>
   <script defer src="./data/ayah-daily-data.js"></script>
-  <script defer src="./data/quiz-friday-data.js"></script>
 
   <!-- Core Modules -->
   <script defer src="./js/vendor/supabase.min.js"></script>
@@ -352,10 +346,12 @@
   <script defer src="./js/core/quran-motivation.js"></script>
   <script defer src="./js/core/prayer-calc.js"></script>
   <script defer src="./js/core/prayer-storage.js"></script>
+  <script defer src="./js/core/hearts.js"></script>
   <script defer src="./js/core/features-storage.js"></script>
   <script defer src="./js/core/cloud-sync.js"></script>
   <script defer src="./js/core/admin-service.js"></script>
   <script defer src="./js/core/native-bridge.js"></script>
+  <script defer src="./js/core/lazy-loader.js"></script>
   <script defer src="./js/core/router.js"></script>
 
   <!-- UI Components -->
@@ -363,28 +359,13 @@
   <script defer src="./js/components/theme-toggle.js"></script>
   <script defer src="./js/components/reminders.js"></script>
   <script defer src="./js/components/quran-audio.js"></script>
-  <script defer src="./js/components/quran-listen-audio.js"></script>
   <script defer src="./js/components/adhan-player.js"></script>
 
-  <!-- Page Modules -->
+  <!-- Page Modules (heavy routes load lazily via WIRD.Lazy; see router.js) -->
   <script defer src="./js/pages/home.js"></script>
-  <script defer src="./js/pages/quran-listen.js"></script>
-  <script defer src="./js/pages/quran.js"></script>
-  <script defer src="./js/pages/quran-journey.js"></script>
   <script defer src="./js/pages/prayer.js"></script>
-  <script defer src="./js/pages/islamic-sections.js"></script>
-  <script defer src="./js/pages/quiz.js"></script>
-  <script defer src="./js/pages/friday.js"></script>
   <script defer src="./js/pages/tasbih.js"></script>
-  <script defer src="./js/pages/adhkar.js"></script>
-  <script defer src="./js/pages/hadith.js"></script>
-  <script defer src="./js/pages/favorites.js"></script>
-  <script defer src="./js/pages/stats.js"></script>
-  <script defer src="./js/pages/search.js"></script>
-  <script defer src="./js/pages/settings.js"></script>
   <script defer src="./js/pages/auth-gate.js"></script>
-  <script defer src="./js/pages/account.js"></script>
-  <script defer src="./js/pages/admin.js"></script>
 
   <!-- Bootstrap -->
   <script defer src="./js/app.js"></script>

@@ -13,3 +13,6 @@ android/local.properties
 .env.*
 supabase/.temp/
 out-apk/
+
+# Generated production bundle (built by Netlify/CI/Capacitor sync)
+dist/

@@ -82,7 +82,6 @@
           { route: 'qibla', title: 'القبلة', sub: 'تحديد الاتجاه', icon: 'target', tone: 'gold' },
           { route: 'prayer', title: 'مواقيت الصلاة', sub: 'تنبيهات الأذان', icon: 'sun', tone: 'plum' },
           { route: 'quran-journey', title: 'رحلتي مع القرآن', sub: 'حفظ ومراجعة', icon: 'award', tone: 'gold' },
-          { route: 'tracker', title: 'متابعة العبادات', sub: 'تنظيم يومك', icon: 'check', tone: 'mint' }
         ]
       },
       {
@@ -116,6 +115,7 @@
         items: [
           ...(isAdmin ? [{ route: 'admin', title: 'لوحة الإدارة', sub: 'إدارة المنصة', icon: 'settings', tone: 'gold' }] : []),
           { route: 'account', title: isGuest ? 'تسجيل الدخول' : 'الحساب الشخصي', sub: isGuest ? 'للمزامنة بين أجهزتك' : 'الملف والمزامنة', icon: 'star', tone: 'rose', avatar: true },
+          { route: 'favorites', title: 'المفضلة', sub: 'أذكارك وأحاديثك المحفوظة', icon: 'heart', tone: 'rose' },
           { route: 'stats', title: 'الإحصائيات', sub: 'تتبع الإنجاز', icon: 'chart', tone: 'plum' },
           { route: 'settings', title: 'الإعدادات', sub: 'تخصيص التطبيق', icon: 'settings', tone: 'gold' },
           { route: 'search', title: 'البحث الشامل', sub: 'ابحث في المحتوى', icon: 'search', tone: 'plum' }
@@ -128,6 +128,7 @@
     WIRD.UI.openModal({
       title: 'أقسام منصة وِرد',
       dialogClass: 'modal-dialog--more-sheet',
+      initialFocus: 'none',
       bodyHtml: `
         <div class="wird-sheet-hero">
           <svg class="wird-sheet-pattern" viewBox="0 0 400 120" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
@@ -152,7 +153,7 @@
         <div class="wird-sheet-content">
           <div class="wird-sheet-search-wrap">
             <span class="wird-sheet-search-icon" aria-hidden="true">${WIRD.UI.icon('search')}</span>
-            <input type="search" id="more-sheet-search" class="wird-sheet-search-input" placeholder="ابحث عن قسم أو عبادة..." aria-label="ابحث عن قسم أو عبادة" />
+            <input type="search" id="more-sheet-search" autocomplete="off" enterkeyhint="search" class="wird-sheet-search-input" placeholder="ابحث عن قسم أو عبادة..." aria-label="ابحث عن قسم أو عبادة" />
           </div>
 
           <div id="more-sheet-sections">

@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -52,6 +53,32 @@ public final class NotifyStore {
     public static final String KEY_LAST_ERROR = "last_error";
     public static final String KEY_LAST_SYNC_AT = "last_sync_at";
     public static final String KEY_PERM_REQUESTED = "perm_requested";
+
+    // Adhan audio download / playback diagnostics.
+    public static final String KEY_ADHAN_AUDIO_URL = "adhan_audio_url";
+    public static final String KEY_ADHAN_AUDIO_STATE = "adhan_audio_state"; // ready|downloading|failed|bundled
+    public static final String KEY_ADHAN_AUDIO_ERROR = "adhan_audio_error";
+    public static final String KEY_ADHAN_AUDIO_VALID_SIG = "adhan_audio_valid_sig";
+    public static final String KEY_ADHAN_AUDIO_VALID = "adhan_audio_valid";
+    public static final String KEY_LAST_ADHAN_AT = "last_adhan_at";
+    public static final String KEY_LAST_ADHAN_OK = "last_adhan_ok";
+    public static final String KEY_LAST_ADHAN_SOURCE = "last_adhan_source"; // downloaded|bundled|channel
+    public static final String KEY_LAST_ADHAN_ERROR = "last_adhan_error";
+    // Test-adhan confirmation written by AdhanService once playback really starts.
+    public static final String KEY_ADHAN_TEST_TOKEN = "adhan_test_token";
+    public static final String KEY_ADHAN_TEST_AT = "adhan_test_at";
+    public static final String KEY_ADHAN_TEST_PLAYING = "adhan_test_playing";
+    public static final String KEY_ADHAN_TEST_SOURCE = "adhan_test_source";
+    public static final String KEY_ADHAN_TEST_ERROR = "adhan_test_error";
+
+    // Prayer follow-up ("did you pray?") pending completions + snooze slot.
+    public static final String KEY_FOLLOWUP_PENDING = "followup_pending_json";
+    public static final String KEY_FOLLOWUP_SNOOZE = "followup_snooze_json";
+    public static final int FOLLOWUP_ID = 7400;
+    private static final int FOLLOWUP_YES_REQUEST_CODE = 7110;
+    private static final int FOLLOWUP_SNOOZE_REQUEST_CODE = 7111;
+    private static final int FOLLOWUP_SNOOZE_ALARM_REQUEST_CODE = 7112;
+    public static final int DEFAULT_SNOOZE_MINUTES = 30;
 
     private NotifyStore() {}
 
@@ -128,9 +155,122 @@ public final class NotifyStore {
         return new File(ctx.getFilesDir(), "adhan_audio.mp3");
     }
 
+    /**
+     * Integrity check for a downloaded adhan file. Size alone used to accept
+     * corrupt/partial downloads (>50KB), which then failed silently in
+     * MediaPlayer at prayer time. Require a parseable audio stream with a
+     * positive duration, and reject files far smaller than their declared
+     * duration/bitrate imply (truncated download with an intact header).
+     */
+    public static boolean isValidAudioFile(File f) {
+        if (f == null || !f.exists() || f.length() <= 50_000) return false;
+        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        try {
+            mmr.setDataSource(f.getAbsolutePath());
+            String mime = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE);
+            if (mime != null && !mime.startsWith("audio/")) return false;
+            long durationMs = parseLong(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            if (durationMs <= 0) return false;
+            long bitrate = parseLong(mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE));
+            if (bitrate > 0) {
+                long expectedBytes = durationMs * bitrate / 8000L;
+                if (expectedBytes > 0 && f.length() < expectedBytes / 2) return false;
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static long parseLong(String s) {
+        if (s == null) return 0;
+        try { return Long.parseLong(s.trim()); } catch (Exception e) { return 0; }
+    }
+
+    /**
+     * True only when the downloaded muezzin file exists AND passes the
+     * integrity check. The verdict is cached against length+mtime so status
+     * calls do not re-parse the file every time.
+     */
     public static boolean adhanAudioReady(Context ctx) {
         File f = adhanAudioFile(ctx);
-        return f.exists() && f.length() > 50_000;
+        if (!f.exists() || f.length() <= 50_000) return false;
+        String sig = f.length() + ":" + f.lastModified();
+        SharedPreferences p = prefs(ctx);
+        if (sig.equals(p.getString(KEY_ADHAN_AUDIO_VALID_SIG, ""))) {
+            return p.getBoolean(KEY_ADHAN_AUDIO_VALID, false);
+        }
+        boolean valid = isValidAudioFile(f);
+        p.edit().putString(KEY_ADHAN_AUDIO_VALID_SIG, sig)
+            .putBoolean(KEY_ADHAN_AUDIO_VALID, valid).apply();
+        return valid;
+    }
+
+    public static String adhanAudioState(Context ctx) {
+        String state = prefs(ctx).getString(KEY_ADHAN_AUDIO_STATE, "");
+        if (state != null && !state.isEmpty()) return state;
+        return adhanAudioReady(ctx) ? "ready" : "bundled";
+    }
+
+    public static void setAdhanAudioState(Context ctx, String state, String error) {
+        SharedPreferences.Editor e = prefs(ctx).edit().putString(KEY_ADHAN_AUDIO_STATE, state);
+        if (error != null) e.putString(KEY_ADHAN_AUDIO_ERROR, error);
+        e.apply();
+    }
+
+    /** Records the outcome of a real (non-test) adhan playback attempt. */
+    public static void recordAdhanResult(Context ctx, boolean ok, String source, String error) {
+        try {
+            prefs(ctx).edit()
+                .putLong(KEY_LAST_ADHAN_AT, System.currentTimeMillis())
+                .putBoolean(KEY_LAST_ADHAN_OK, ok)
+                .putString(KEY_LAST_ADHAN_SOURCE, source == null ? "" : source)
+                .putString(KEY_LAST_ADHAN_ERROR, error == null ? "" : error)
+                .commit();
+        } catch (Exception ignored) {}
+    }
+
+    /** Records a test-adhan outcome so the plugin can confirm real playback. */
+    public static void recordAdhanTestResult(Context ctx, long token, boolean playing,
+                                             String source, String error) {
+        try {
+            prefs(ctx).edit()
+                .putLong(KEY_ADHAN_TEST_TOKEN, token)
+                .putLong(KEY_ADHAN_TEST_AT, System.currentTimeMillis())
+                .putBoolean(KEY_ADHAN_TEST_PLAYING, playing)
+                .putString(KEY_ADHAN_TEST_SOURCE, source == null ? "" : source)
+                .putString(KEY_ADHAN_TEST_ERROR, error == null ? "" : error)
+                .commit();
+        } catch (Exception ignored) {}
+    }
+
+    /** Importance of a notification channel, or -1 pre-Oreo / unknown channel. */
+    public static int channelImportance(Context ctx, String channelId) {
+        if (Build.VERSION.SDK_INT < 26) return -1;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return -1;
+            NotificationChannel ch = nm.getNotificationChannel(channelId);
+            return ch == null ? -1 : ch.getImportance();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Whether the user left a sound on this channel (false if muted/none). */
+    public static boolean channelSoundEnabled(Context ctx, String channelId) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            NotificationChannel ch = nm.getNotificationChannel(channelId);
+            return ch != null && ch.getSound() != null
+                && ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static boolean notificationsGranted(Context ctx) {
@@ -450,6 +590,269 @@ public final class NotifyStore {
                 nm.notify(PINNED_ID, fallback);
             } catch (Exception ignored) {}
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Prayer follow-up: interactive "did you pray X?" notification.
+    // A "yes" only records a pending completion in prefs; the web layer
+    // consumes it via the plugin and writes the real tracker data. A
+    // "remind me later" snoozes through its own single alarm slot that is
+    // independent of the main alarm chain and of the pinned notification.
+    // ------------------------------------------------------------------
+
+    public static int followUpSnoozeMinutes(Context ctx) {
+        try {
+            JSONObject config = loadConfig(ctx);
+            JSONObject followUp = config != null ? config.optJSONObject("followUp") : null;
+            int minutes = followUp != null
+                ? followUp.optInt("snoozeMinutes", DEFAULT_SNOOZE_MINUTES)
+                : DEFAULT_SNOOZE_MINUTES;
+            return Math.max(1, Math.min(240, minutes));
+        } catch (Exception e) {
+            return DEFAULT_SNOOZE_MINUTES;
+        }
+    }
+
+    private static PendingIntent followUpActionIntent(Context ctx, String action, int requestCode,
+                                                      String title, String body, String route,
+                                                      String prayerKey, String dateKey,
+                                                      int notificationId, int snoozeMinutes) {
+        Intent intent = new Intent(ctx, FollowUpReceiver.class);
+        intent.setAction(action);
+        // Distinct data per prayer so PendingIntent identity (which ignores
+        // extras) never mixes up two different follow-ups.
+        intent.setData(Uri.parse("wird://followup/" + action + "/"
+            + Uri.encode(prayerKey == null ? "" : prayerKey) + "/"
+            + Uri.encode(dateKey == null ? "" : dateKey)));
+        intent.putExtra("title", title);
+        intent.putExtra("body", body);
+        intent.putExtra("route", route);
+        intent.putExtra("prayerKey", prayerKey);
+        intent.putExtra("dateKey", dateKey);
+        intent.putExtra("notificationId", notificationId);
+        intent.putExtra("snoozeMinutes", snoozeMinutes);
+        return PendingIntent.getBroadcast(ctx, requestCode, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Posts the interactive follow-up question. Body tap opens the tracker. */
+    public static boolean postFollowUpNotification(Context ctx, String title, String body,
+                                                   String route, String prayerKey, String dateKey,
+                                                   int notificationId, int snoozeMinutes) {
+        if (!notificationsGranted(ctx)) {
+            recordError(ctx, "postFollowUp", new SecurityException("POST_NOTIFICATIONS not granted"));
+            return false;
+        }
+        ensureChannels(ctx);
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null || !nm.areNotificationsEnabled()) {
+            recordError(ctx, "postFollowUp", new SecurityException("Notifications disabled for app"));
+            return false;
+        }
+        String safeTitle = (title == null || title.isEmpty()) ? "هل صليت؟" : title;
+        String safeBody = body == null ? "" : body;
+        String safeRoute = (route == null || route.isEmpty()) ? "tracker" : route;
+        int id = notificationId > 0 ? notificationId : FOLLOWUP_ID;
+        // Never collide with the pinned/adhan/test notifications: answering
+        // or snoozing must not cancel them.
+        if (id == PINNED_ID || id == ADHAN_SERVICE_ID || id == TEST_ID) id = FOLLOWUP_ID;
+        int snooze = snoozeMinutes > 0 ? Math.max(1, Math.min(240, snoozeMinutes))
+                                       : followUpSnoozeMinutes(ctx);
+        Notification n = baseBuilder(ctx, CH_PRAYER, safeRoute, id)
+            .setContentTitle(safeTitle)
+            .setContentText(safeBody)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .addAction(0, "نعم، صليت", followUpActionIntent(ctx, FollowUpReceiver.ACTION_YES,
+                FOLLOWUP_YES_REQUEST_CODE, safeTitle, safeBody, safeRoute,
+                prayerKey, dateKey, id, snooze))
+            .addAction(0, "ذكّرني لاحقًا", followUpActionIntent(ctx, FollowUpReceiver.ACTION_SNOOZE,
+                FOLLOWUP_SNOOZE_REQUEST_CODE, safeTitle, safeBody, safeRoute,
+                prayerKey, dateKey, id, snooze))
+            .build();
+        try {
+            nm.notify(id, n);
+            return true;
+        } catch (Exception e) {
+            recordError(ctx, "postFollowUp", e);
+            return false;
+        }
+    }
+
+    /** Saves a pending completion {prayerKey,dateKey,at}, de-duplicated. */
+    public static synchronized void addFollowUpCompletion(Context ctx, String prayerKey, String dateKey) {
+        try {
+            JSONArray pending = loadFollowUpPending(ctx);
+            for (int i = 0; i < pending.length(); i++) {
+                JSONObject item = pending.optJSONObject(i);
+                if (item != null
+                        && safeEquals(item.optString("prayerKey", ""), prayerKey)
+                        && safeEquals(item.optString("dateKey", ""), dateKey)) {
+                    return; // already recorded
+                }
+            }
+            JSONObject item = new JSONObject();
+            item.put("prayerKey", prayerKey == null ? "" : prayerKey);
+            item.put("dateKey", dateKey == null ? "" : dateKey);
+            item.put("at", System.currentTimeMillis());
+            pending.put(item);
+            while (pending.length() > 100) pending.remove(0);
+            prefs(ctx).edit().putString(KEY_FOLLOWUP_PENDING, pending.toString()).commit();
+        } catch (Exception e) {
+            recordError(ctx, "addFollowUpCompletion", e);
+        }
+    }
+
+    private static boolean safeEquals(String a, String b) {
+        return (a == null ? "" : a).equals(b == null ? "" : b);
+    }
+
+    private static JSONArray loadFollowUpPending(Context ctx) {
+        try {
+            String raw = prefs(ctx).getString(KEY_FOLLOWUP_PENDING, null);
+            if (raw == null || raw.isEmpty()) return new JSONArray();
+            return new JSONArray(raw);
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    public static synchronized int followUpPendingCount(Context ctx) {
+        return loadFollowUpPending(ctx).length();
+    }
+
+    /** Returns pending completions and clears them atomically. */
+    public static synchronized JSONArray consumeFollowUpCompletions(Context ctx) {
+        JSONArray pending = loadFollowUpPending(ctx);
+        prefs(ctx).edit().remove(KEY_FOLLOWUP_PENDING).commit();
+        return pending;
+    }
+
+    private static PendingIntent followUpSnoozeAlarmIntent(Context ctx, JSONObject snooze) {
+        Intent intent = new Intent(ctx, FollowUpReceiver.class);
+        intent.setAction(FollowUpReceiver.ACTION_SNOOZE_FIRE);
+        intent.setData(Uri.parse("wird://followup/snooze-fire"));
+        if (snooze != null) {
+            intent.putExtra("title", snooze.optString("title", ""));
+            intent.putExtra("body", snooze.optString("body", ""));
+            intent.putExtra("route", snooze.optString("route", "tracker"));
+            intent.putExtra("prayerKey", snooze.optString("prayerKey", ""));
+            intent.putExtra("dateKey", snooze.optString("dateKey", ""));
+            intent.putExtra("notificationId", snooze.optInt("notificationId", FOLLOWUP_ID));
+            intent.putExtra("snoozeMinutes", snooze.optInt("snoozeMinutes", DEFAULT_SNOOZE_MINUTES));
+        }
+        return PendingIntent.getBroadcast(ctx, FOLLOWUP_SNOOZE_ALARM_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void armFollowUpSnoozeAlarm(Context ctx, JSONObject snooze) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null || snooze == null) return;
+        long at = snooze.optLong("at", 0);
+        if (at <= 0) return;
+        PendingIntent pi = followUpSnoozeAlarmIntent(ctx, snooze);
+        try {
+            if (exactAlarmsAllowed(ctx)) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            } else {
+                AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(
+                    at, openAppIntent(ctx, "tracker", 7113));
+                am.setAlarmClock(info, pi);
+            }
+        } catch (Exception e) {
+            recordError(ctx, "armFollowUpSnooze", e);
+            try {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            } catch (Exception e2) {
+                recordError(ctx, "armFollowUpSnoozeFallback", e2);
+            }
+        }
+    }
+
+    /**
+     * Persists and arms the single follow-up snooze. The saved copy lets the
+     * snooze survive process death and be re-armed after reboot/time changes.
+     */
+    public static void scheduleFollowUpSnooze(Context ctx, String title, String body, String route,
+                                              String prayerKey, String dateKey,
+                                              int notificationId, int snoozeMinutes) {
+        int snooze = snoozeMinutes > 0 ? Math.max(1, Math.min(240, snoozeMinutes))
+                                       : followUpSnoozeMinutes(ctx);
+        try {
+            JSONObject saved = new JSONObject();
+            saved.put("at", System.currentTimeMillis() + snooze * 60_000L);
+            saved.put("title", title == null ? "" : title);
+            saved.put("body", body == null ? "" : body);
+            saved.put("route", (route == null || route.isEmpty()) ? "tracker" : route);
+            saved.put("prayerKey", prayerKey == null ? "" : prayerKey);
+            saved.put("dateKey", dateKey == null ? "" : dateKey);
+            saved.put("notificationId", notificationId > 0 ? notificationId : FOLLOWUP_ID);
+            saved.put("snoozeMinutes", snooze);
+            prefs(ctx).edit().putString(KEY_FOLLOWUP_SNOOZE, saved.toString()).commit();
+            armFollowUpSnoozeAlarm(ctx, saved);
+        } catch (Exception e) {
+            recordError(ctx, "scheduleFollowUpSnooze", e);
+        }
+    }
+
+    public static JSONObject loadFollowUpSnooze(Context ctx) {
+        try {
+            String raw = prefs(ctx).getString(KEY_FOLLOWUP_SNOOZE, null);
+            return (raw == null || raw.isEmpty()) ? null : new JSONObject(raw);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void clearFollowUpSnooze(Context ctx) {
+        try {
+            prefs(ctx).edit().remove(KEY_FOLLOWUP_SNOOZE).commit();
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) am.cancel(followUpSnoozeAlarmIntent(ctx, null));
+        } catch (Exception ignored) {}
+    }
+
+    /** Cancels a pending snooze only if it is for the same prayer/day. */
+    public static void clearFollowUpSnoozeIfMatches(Context ctx, String prayerKey, String dateKey) {
+        JSONObject saved = loadFollowUpSnooze(ctx);
+        if (saved != null
+                && safeEquals(saved.optString("prayerKey", ""), prayerKey)
+                && safeEquals(saved.optString("dateKey", ""), dateKey)) {
+            clearFollowUpSnooze(ctx);
+        }
+    }
+
+    /**
+     * Re-arms a saved snooze after reboot/time change/sync. If it came due
+     * while the device was off (within 12h), show it now; older ones drop.
+     */
+    public static void rescheduleFollowUpSnooze(Context ctx) {
+        JSONObject saved = loadFollowUpSnooze(ctx);
+        if (saved == null) return;
+        long at = saved.optLong("at", 0);
+        long now = System.currentTimeMillis();
+        if (at > now) {
+            armFollowUpSnoozeAlarm(ctx, saved);
+        } else if (at > 0 && now - at <= 12L * 60 * 60 * 1000) {
+            clearFollowUpSnooze(ctx);
+            postFollowUpNotification(ctx,
+                saved.optString("title", ""), saved.optString("body", ""),
+                saved.optString("route", "tracker"),
+                saved.optString("prayerKey", ""), saved.optString("dateKey", ""),
+                saved.optInt("notificationId", FOLLOWUP_ID),
+                saved.optInt("snoozeMinutes", DEFAULT_SNOOZE_MINUTES));
+        } else {
+            clearFollowUpSnooze(ctx);
+        }
+    }
+
+    /** Refreshes every placed home-screen widget from the last saved config. */
+    public static void updateWidget(Context ctx) {
+        try {
+            WirdWidgetProvider.updateAll(ctx);
+        } catch (Exception ignored) {}
     }
 
     public static void cancelPinned(Context ctx) {

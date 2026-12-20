@@ -41,7 +41,12 @@
           maghrib: { notify: true, adhan: true },
           isha: { notify: true, adhan: true }
         },
-        sentLog: {}
+        sentLog: {},
+        followUp: {
+          enabled: true, // «هل صليت؟» بعد كل صلاة
+          delayMinutes: 30, // بعد دخول الوقت
+          snoozeMinutes: 30 // عند اختيار «ذكّرني لاحقًا»
+        }
       },
       adhan: {
         muezzinId: 'alafasy_a9',
@@ -62,7 +67,8 @@
         currencyLabel: 'USD'
       },
       favoriteDuas: [],
-      favoriteNames: []
+      favoriteNames: [],
+      hearts: { ledger: {}, seededAt: null } // نظام القلوب: سجل idempotent
     };
   }
 
@@ -209,6 +215,15 @@
   function replaceTrackerFromCloud(incoming) {
     const def = createDefaultTrackerState();
     const next = incoming && typeof incoming === 'object' ? mergeDeep(def, incoming) : def;
+    // Never lose earned hearts: union the local ledger with the incoming
+    // one (older backups/cloud rows may predate the hearts system).
+    const localLedger = trackerMem?.hearts?.ledger || {};
+    const incomingLedger = next.hearts?.ledger || {};
+    next.hearts = {
+      ...(next.hearts || {}),
+      ledger: { ...localLedger, ...incomingLedger },
+      seededAt: next.hearts?.seededAt || trackerMem?.hearts?.seededAt || null
+    };
     if (incoming && typeof incoming.updatedAt === 'string') {
       next.updatedAt = incoming.updatedAt;
     }
@@ -225,7 +240,24 @@
       checked = !s.prayersLog[dateKey][prayerKey];
       s.prayersLog[dateKey][prayerKey] = checked;
     });
+    if (checked && WIRD.Hearts?.awardPrayer) {
+      WIRD.Hearts.awardPrayer(prayerKey, dateKey);
+      WIRD.Hearts.checkDailyWird?.(dateKey);
+    }
     return checked;
+  }
+
+  function setPrayerCompleted(prayerKey, dateKey = WIRD.Dates.getLocalDateKey(), done = true) {
+    updateTrackerState((s) => {
+      s.prayersLog = s.prayersLog || {};
+      s.prayersLog[dateKey] = s.prayersLog[dateKey] || {};
+      s.prayersLog[dateKey][prayerKey] = Boolean(done);
+    });
+    if (done && WIRD.Hearts?.awardPrayer) {
+      WIRD.Hearts.awardPrayer(prayerKey, dateKey);
+      WIRD.Hearts.checkDailyWird?.(dateKey);
+    }
+    return Boolean(done);
   }
 
   function isPrayerCompleted(prayerKey, dateKey = WIRD.Dates.getLocalDateKey()) {
@@ -279,6 +311,7 @@
     replaceTrackerFromCloud,
     createDefaultTrackerState,
     togglePrayerCompleted,
+    setPrayerCompleted,
     isPrayerCompleted,
     toggleFastingDate,
     toggleCharityDeed

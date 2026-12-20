@@ -387,12 +387,125 @@
     } catch (_) {}
   }
 
+  /* ---- Prayer follow-up («هل صليت؟») — web/PWA path ----
+     Native Android schedules this in the system with notification
+     actions; on the web it fires while the app/PWA window is open. */
+  function followUpState(pState) {
+    const fu = pState.notifications?.followUp || {};
+    return {
+      enabled: fu.enabled !== false,
+      delayMinutes: Math.max(5, Math.min(180, Number(fu.delayMinutes ?? 30) || 30)),
+      snoozeMinutes: Math.max(5, Math.min(180, Number(fu.snoozeMinutes ?? 30) || 30))
+    };
+  }
+
+  function markFollowUpAsked(dedupKey) {
+    WIRD.PrayerStore.updatePrayerState((st) => {
+      st.notifications.followUpState = st.notifications.followUpState || { asked: {}, snoozedUntil: {} };
+      st.notifications.followUpState.asked[dedupKey] = true;
+    }, { skipSync: true });
+  }
+
+  function snoozeFollowUp(prayerKey, dateKey) {
+    const pState = WIRD.PrayerStore.getPrayerState();
+    const { snoozeMinutes } = followUpState(pState);
+    const dedupKey = `${dateKey}_${prayerKey}_followup`;
+    WIRD.PrayerStore.updatePrayerState((st) => {
+      st.notifications.followUpState = st.notifications.followUpState || { asked: {}, snoozedUntil: {} };
+      delete st.notifications.followUpState.asked[dedupKey];
+      st.notifications.followUpState.snoozedUntil[dedupKey] = Date.now() + snoozeMinutes * 60000;
+    }, { skipSync: true });
+    WIRD.Notify.toast(`سنذكّرك بعد ${snoozeMinutes} دقيقة بإذن الله`, 'default', 3000);
+  }
+
+  function showFollowUpCard(prayerKey, dateKey) {
+    const meta = (WIRD.PRAYER_META || []).find((m) => m.key === prayerKey);
+    const fullName = meta?.fullName || prayerKey;
+    WIRD.UI.openModal({
+      title: 'متابعة الصلاة',
+      initialFocus: 'none',
+      bodyHtml: `
+        <div class="prayer-notif-preview">
+          <div class="prayer-notif-main">
+            <div>
+              <div style="font-size:0.84rem;opacity:0.9;">تقبّل الله طاعتكم</div>
+              <div style="font-size:1.55rem;font-weight:800;line-height:1.25;">هل صليت ${WIRD.Arabic.escapeHtml(fullName)}؟</div>
+            </div>
+            <div class="prayer-notif-icon-circle">${WIRD.UI.icon('heartFilled')}</div>
+          </div>
+          <div class="prayer-notif-meta"><span>إن صليت فسنسجّلها في متابعة الأوراد وتمنحك قلبًا</span></div>
+        </div>`,
+      actionsHtml: `
+        <button type="button" class="btn btn-primary" id="followup-yes-btn">نعم، صليت</button>
+        <button type="button" class="btn btn-secondary" id="followup-snooze-btn">ذكّرني لاحقًا</button>`,
+      onMount: () => {
+        document.getElementById('followup-yes-btn')?.addEventListener('click', () => {
+          WIRD.PrayerStore.setPrayerCompleted(prayerKey, dateKey, true);
+          WIRD.UI.closeModal();
+          if (WIRD.Router?.getCurrentRoute?.() === 'tracker') WIRD.Router.renderCurrent();
+        });
+        document.getElementById('followup-snooze-btn')?.addEventListener('click', () => {
+          snoozeFollowUp(prayerKey, dateKey);
+          WIRD.UI.closeModal();
+        });
+      }
+    });
+    if (WIRD.Notify?.showSystemNotification) {
+      WIRD.Notify.showSystemNotification({
+        title: `وِرد | هل صليت ${fullName}؟`,
+        body: 'إن صليت فسجّلها لتنال قلبًا في متابعة الأوراد، أو ذكّرني لاحقًا.',
+        tag: `wird_followup_${dateKey}_${prayerKey}`,
+        url: './index.html#tracker',
+        actions: [
+          { action: 'prayed-yes', title: 'نعم، صليت' },
+          { action: 'prayed-snooze', title: 'ذكّرني لاحقًا' }
+        ],
+        data: { followUp: { prayerKey, dateKey } }
+      });
+    }
+  }
+
+  function checkDueFollowUps(now = new Date()) {
+    try {
+      if (WIRD.Native?.isNative?.()) return false; // native system alarms own this
+      const pState = WIRD.PrayerStore.getPrayerState();
+      if (!pState.notifications?.masterEnabled) return false;
+      const fu = followUpState(pState);
+      if (!fu.enabled) return false;
+      const info = WIRD.PrayerCalc.getNextPrayerInfo(pState, now);
+      const dateKey = info.todayCalc.dateKey;
+      const five = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+      const state = pState.notifications.followUpState || { asked: {}, snoozedUntil: {} };
+      for (let i = 0; i < five.length; i++) {
+        const key = five[i];
+        const cfg = pState.notifications.prayers?.[key];
+        if (cfg && !cfg.notify) continue;
+        const pMins = info.todayCalc.minutes[key];
+        if (pMins === null || pMins === undefined) continue;
+        const dueMins = pMins + fu.delayMinutes;
+        const nextMins = i + 1 < five.length ? info.todayCalc.minutes[five[i + 1]] : 1440;
+        const windowEnd = Math.min(nextMins - 10, dueMins + 120);
+        if (info.cityMinutesNow < dueMins || info.cityMinutesNow >= windowEnd) continue;
+        if (WIRD.PrayerStore.isPrayerCompleted(key, dateKey)) continue;
+        const dedupKey = `${dateKey}_${key}_followup`;
+        if (state.asked?.[dedupKey]) continue;
+        if (Number(state.snoozedUntil?.[dedupKey] || 0) > Date.now()) continue;
+        markFollowUpAsked(dedupKey);
+        showFollowUpCard(key, dateKey);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function startAlertLoop() {
     if (alertLoopId) clearInterval(alertLoopId);
     checkDuePrayerAlerts();
+    checkDueFollowUps();
     syncWithServiceWorker();
     alertLoopId = setInterval(() => {
       checkDuePrayerAlerts();
+      checkDueFollowUps();
     }, 15000);
   }
 
@@ -426,6 +539,9 @@
     downloadForOffline,
     removeOfflineAudio,
     checkDuePrayerAlerts,
+    checkDueFollowUps,
+    showFollowUpCard,
+    snoozeFollowUp,
     testAlertPreview,
     syncWithServiceWorker,
     startAlertLoop,

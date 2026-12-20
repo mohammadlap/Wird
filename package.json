@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "cap:sync": "npm run build && npx cap sync android",
-    "cap:android": "npx cap open android"
+    "cap:android": "npx cap open android",
+    "test": "node scripts/test-unit.mjs && node scripts/test-notifications.mjs && node supabase/tests/verify_phase1.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.7.1"
+    "@capacitor/cli": "^8.7.1",
+    "terser": "^5.51.4"
   }
 }

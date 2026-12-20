@@ -28,6 +28,7 @@ for (const rel of [
   'js/core/arabic.js',
   'js/core/hijri.js',
   'data/cities-data.js',
+  'data/hadiths-data.js',
   'js/core/prayer-calc.js',
   'js/core/prayer-storage.js',
   'js/core/storage.js',
@@ -170,4 +171,54 @@ assert.deepEqual(WIRD.Native.salawatSlots({ intervalMinutes: 45 }).length, 15, '
   assert.equal(def.notifications.salawat.enabled, true);
 }
 
-console.log(`OK: ${payload.alarms.length} alarms (${adhans.length} adhan, ${pres.length} pre, ${reminders.length} salawat, ${daily.length} daily), pinned next: ${payload.pinned.states[0].name} ${payload.pinned.states[0].timeText}`);
+// Prayer follow-up («هل صليت؟»): one per prayer, after it, before the next
+{
+  const followUps = byType('followup');
+  assert.ok(followUps.length >= 60 && followUps.length <= 70, `followup count ${followUps.length}`);
+  assert.ok(followUps.every((a) => a.prayerKey && a.dateKey && a.route === 'tracker'), 'followup carries prayer/date');
+  assert.ok(followUps.every((a) => a.title.includes('هل صليت')), 'followup asks the question');
+  for (const f of followUps) {
+    const adhan = adhans.find((a) => a.at <= f.at && f.at - a.at <= 3 * 3600000);
+    assert.ok(adhan, 'followup follows an adhan');
+    assert.ok(f.at - adhan.at >= 5 * 60000, 'followup not immediately at adhan');
+    const nextAdhan = adhans.find((a) => a.at > f.at);
+    if (nextAdhan) assert.ok(nextAdhan.at - f.at >= 10 * 60000, 'followup does not crowd next prayer');
+  }
+  assert.equal(payload.followUp.enabled, true, 'followup enabled by default');
+  assert.equal(payload.followUp.delayMinutes, 30, 'followup delay default');
+  assert.equal(payload.followUp.snoozeMinutes, 30, 'followup snooze default');
+
+  // Already-prayed prayers are not asked about; disabled means none.
+  const todayKey = WIRD.Dates.getLocalDateKey(now);
+  const withTracker = WIRD.Native.buildSchedulePayload({
+    pState, appState: null, quranState: null, featuresState: null,
+    trackerState: { prayersLog: { [todayKey]: { dhuhr: true, asr: true, maghrib: true, isha: true } } },
+    now
+  });
+  assert.ok(!withTracker.alarms.some((a) => a.type === 'followup' && a.dateKey === todayKey),
+    'no followup for prayers already recorded today');
+  const fuOff = JSON.parse(JSON.stringify(pState));
+  fuOff.notifications.followUp.enabled = false;
+  const fuOffPayload = WIRD.Native.buildSchedulePayload({ pState: fuOff, appState: null, quranState: null, featuresState: null, now });
+  assert.equal(fuOffPayload.alarms.filter((a) => a.type === 'followup').length, 0, 'followup off: none scheduled');
+
+  // Widget payload mirrors pinned states and carries a real daily hadith.
+  assert.ok(payload.widget.states.length >= 65, 'widget states');
+  assert.equal(payload.widget.states[0].at, firstAdhan.at, 'widget next = next adhan');
+  assert.ok(payload.widget.dhikr.text.length > 10, 'widget dhikr text present');
+  assert.ok(payload.widget.dhikr.source.length > 3, 'widget dhikr source present');
+}
+
+// More menu must not autofocus its search field (keyboard stays closed).
+{
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const uiJs = fs.readFileSync(path.join(ROOT, 'js/components/ui.js'), 'utf8');
+  assert.ok(appJs.includes("initialFocus: 'none'"), 'more menu opens without focusing search');
+  assert.ok(uiJs.includes("initialFocus === 'none'"), 'modal supports no-input-focus mode');
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('bottom-nav-item" data-nav-route="tracker"'), 'tracker is in the main bottom bar');
+  assert.ok(!indexHtml.includes('bottom-nav-item" data-nav-route="favorites"'), 'favorites left the bottom bar');
+  assert.ok(appJs.includes("route: 'favorites'"), 'favorites lives in the more menu');
+}
+
+console.log(`OK: ${payload.alarms.length} alarms (${adhans.length} adhan, ${pres.length} pre, ${reminders.length} salawat, ${daily.length} daily), followup ${byType('followup').length}, pinned next: ${payload.pinned.states[0].name} ${payload.pinned.states[0].timeText}`);
