@@ -55,7 +55,6 @@
         <button type="button" class="auth-link-btn" id="auth-switch-other-btn" style="text-align:center;margin-top:4px;">
           استخدام بريد إلكتروني آخر
         </button>
-        ${renderGuestEntry()}
       </div>
     `;
   }
@@ -193,21 +192,13 @@
     `;
   }
 
-  function renderGuestEntry() {
-    return `
-      <button type="button" class="auth-guest-btn" id="auth-guest-btn" ${busy ? 'disabled' : ''}>
-        المتابعة كضيف دون حساب
-      </button>
-      <p class="auth-guest-note">استخدم المسبحة والأذكار وكل أقسام التطبيق فوراً. بياناتك تبقى على هذا الجهاز، ويمكنك تسجيل الدخول لاحقاً للمزامنة دون فقدانها.</p>
-    `;
-  }
 
   function render() {
     const root = document.getElementById('auth-gate-root');
     if (!root) return;
 
     const authState = WIRD.Auth?.getState?.() || { status: 'loading' };
-    const canEnter = authState.status === 'authenticated' || authState.status === 'guest';
+    const canEnter = authState.status === 'authenticated';
 
     document.body.classList.toggle('is-auth-locked', !canEnter);
     root.hidden = canEnter;
@@ -261,7 +252,7 @@
         <div class="auth-brand-hero">
           <div class="auth-brand-logo"><img src="./assets/icons/logo.svg" alt="شعار وِرد" /></div>
           <h1 class="auth-brand-title">وِرد | WIRD</h1>
-          <p class="auth-brand-subtitle">طريقك إلى الطمأنينة — ابدأ فوراً كضيف أو سجل دخولك للمزامنة، مع حفظ بياناتك محلياً والعمل دون إنترنت</p>
+          <p class="auth-brand-subtitle">طريقك إلى الطمأنينة — أنشئ حسابك أو تابع عبر Google، وبياناتك محفوظة وتعمل دون إنترنت بعد الدخول</p>
           <div class="auth-feature-chips" aria-label="مزايا التطبيق">
             <span class="auth-feature-chip">مسبحة ذكية</span>
             <span class="auth-feature-chip">أذكار يومية</span>
@@ -275,7 +266,6 @@
 
         ${innerHtml}
 
-        ${authState.status === 'unauthenticated' && activeTab !== 'forgot' ? renderGuestEntry() : ''}
 
         <p class="auth-footnote">
           بياناتك وأورادك الحالية المحفوظة على هذا الجهاز تبقى محفوظة بالكامل دون حذف.
@@ -291,15 +281,6 @@
   }
 
   function bindEvents(root) {
-    root.querySelector('#auth-guest-btn')?.addEventListener('click', () => {
-      noticeMsg = '';
-      const res = WIRD.Auth.enterAsGuest();
-      if (res?.ok) {
-        WIRD.Notify?.toast?.('أهلاً بك في وِرد. بياناتك محفوظة على هذا الجهاز، وسجل الدخول متى شئت للمزامنة.', 'success', 4200);
-        WIRD.Router?.navigate?.('home');
-      }
-      render();
-    });
 
     root.querySelectorAll('[data-legal-open]').forEach((btn) => {
       btn.addEventListener('click', () => WIRD.UI.openLegalModal(btn.getAttribute('data-legal-open')));

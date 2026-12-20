@@ -371,7 +371,7 @@
             </div>
             <div>
               <h3 style="margin:0;font-size:1.06rem;">عن تطبيق وِرد | WIRD</h3>
-              <p style="margin:2px 0 0;font-size:0.82rem;color:var(--text-muted);">منصة المسبحة الذكية والأذكار والأحاديث الصحيحة — يعمل محلياً دون حساب ودون إنترنت بعد التثبيت</p>
+              <p style="margin:2px 0 0;font-size:0.82rem;color:var(--text-muted);">منصة المسبحة الذكية والأذكار والأحاديث الصحيحة — يعمل دون إنترنت بعد تسجيل الدخول والتثبيت</p>
             </div>
           </div>
           <div class="card-soft" style="font-size:0.86rem;line-height:1.8;">

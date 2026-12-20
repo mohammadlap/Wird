@@ -72,10 +72,10 @@
     return state.status === 'guest';
   }
 
-  // Guests may use the full local app; account-only actions must check
-  // isAuthenticated() instead of canEnterApp().
+  // An account is required to enter the app (email signup/login or Google).
+  // Existing local data is preserved and merges into the account on sign-in.
   function canEnterApp() {
-    return isAuthenticated() || isGuest();
+    return isAuthenticated();
   }
 
   function readGuestFlag() {
@@ -94,19 +94,9 @@
   }
 
   function enterAsGuest() {
+    // Guest entry was removed: an account (email or Google) is required.
     if (isAuthenticated()) return { ok: true };
-    if (state.status === 'disabled' || state.status === 'recovery') {
-      return { ok: false, error: 'أكمل الخطوة الحالية أولاً.' };
-    }
-    writeGuestFlag(true);
-    state.user = null;
-    state.profile = null;
-    state.session = null;
-    state.offlineMode = false;
-    state.error = '';
-    state.status = 'guest';
-    emit();
-    return { ok: true };
+    return { ok: false, error: 'أنشئ حسابًا أو سجّل الدخول عبر Google للمتابعة.' };
   }
 
   function exitGuestToSignIn() {
@@ -119,16 +109,18 @@
     return { ok: true };
   }
 
-  // When there is no account session, a remembered guest choice re-enters
-  // the local app instead of showing the gate again.
+  // No account session means the sign-in gate. A legacy guest flag from an
+  // older version is cleared (local app data itself is never touched), so
+  // former guests are asked to create an account or sign in with Google.
   function applyGuestOrUnauthenticated() {
     if (['awaiting_confirmation', 'recovery', 'disabled'].includes(state.status)) return false;
+    writeGuestFlag(false);
     state.user = null;
     state.profile = null;
     state.session = null;
     state.offlineMode = false;
-    state.status = readGuestFlag() ? 'guest' : 'unauthenticated';
-    return isGuest();
+    state.status = 'unauthenticated';
+    return false;
   }
 
   function isOffline() {
