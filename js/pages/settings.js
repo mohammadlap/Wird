@@ -383,7 +383,15 @@
               <li>كتاب «حصن المسلم من أذكار الكتاب والسنة» مع تدقيق درجات الأحاديث والاقتصار على الصحيح والحسن الثابت.</li>
             </ul>
           </div>
-          <div class="auth-legal-links" style="justify-content:flex-start;">
+          <div style="margin-top:12px;">
+            <strong style="display:block;font-size:0.86rem;margin-bottom:8px;">التواصل مع المطور (محمد الشيخ):</strong>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <a href="https://wa.me/963944349692" target="_blank" rel="noopener noreferrer" class="footer-dev-link">WhatsApp (+963944349692)</a>
+              <a href="https://www.facebook.com/share/1FCMNySYag/" target="_blank" rel="noopener noreferrer" class="footer-dev-link">Facebook</a>
+              <a href="https://www.instagram.com/mh_m.d6" target="_blank" rel="noopener noreferrer" class="footer-dev-link">Instagram (@mh_m.d6)</a>
+            </div>
+          </div>
+          <div class="auth-legal-links" style="justify-content:flex-start;margin-top:12px;">
             <button type="button" data-legal-open="privacy">الخصوصية</button>
             <button type="button" data-legal-open="terms">شروط الاستخدام</button>
           </div>
