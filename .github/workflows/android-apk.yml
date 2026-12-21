@@ -1,9 +1,15 @@
 name: Build Android APK
 
-# Manual only: the user reviews the web version first and approves the
-# APK build explicitly, so pushing to main must not build an APK.
+# Triggers manually or automatically when Android native files change on main
+# (pure web edits do not trigger redundant APK builds).
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: write
