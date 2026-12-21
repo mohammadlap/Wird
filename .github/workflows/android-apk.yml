@@ -5,6 +5,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     name: Build WIRD Android APK
@@ -86,3 +89,14 @@ jobs:
           name: WIRD-Android-APK
           path: out-apk/*
           retention-days: 30
+
+      # Publish the signed release APK to the v1.5.4 GitHub Release so the
+      # owner has a permanent public direct-download link to share:
+      # https://github.com/mohammadlap/Wird/releases/download/v1.5.4/Wird.apk
+      - name: Publish APK to GitHub Release (shareable direct link)
+        if: hashFiles('out-apk/wird-android-release.apk') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out-apk/wird-android-release.apk out-apk/Wird.apk
+          gh release upload v1.5.4 out-apk/Wird.apk --clobber --repo "$GITHUB_REPOSITORY"
