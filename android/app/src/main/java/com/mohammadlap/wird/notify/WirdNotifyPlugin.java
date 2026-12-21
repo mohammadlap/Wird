@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 
@@ -569,8 +570,15 @@ public class WirdNotifyPlugin extends Plugin {
         if (supported && Build.VERSION.SDK_INT >= 26) {
             try {
                 AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
-                ok = manager != null && manager.requestPinAppWidget(
-                    new ComponentName(ctx, WirdWidgetProvider.class), null, null);
+                if (manager != null) {
+                    Bundle extras = new Bundle();
+                    try {
+                        extras.putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW,
+                            WirdWidgetProvider.buildViews(ctx));
+                    } catch (Exception ignored) {}
+                    ok = manager.requestPinAppWidget(
+                        new ComponentName(ctx, WirdWidgetProvider.class), extras, null);
+                }
             } catch (Exception e) {
                 error = e.getClass().getSimpleName()
                     + (e.getMessage() != null ? " " + e.getMessage() : "");

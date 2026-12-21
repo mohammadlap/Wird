@@ -221,4 +221,25 @@ assert.deepEqual(WIRD.Native.salawatSlots({ intervalMinutes: 45 }).length, 15, '
   assert.ok(appJs.includes("route: 'favorites'"), 'favorites lives in the more menu');
 }
 
+// RemoteViews layouts (widget & pinned notifications) must only use @RemoteView-supported tags.
+{
+  const allowedRemoteViewTags = new Set([
+    'LinearLayout', 'FrameLayout', 'RelativeLayout', 'GridLayout',
+    'TextView', 'ImageView', 'Button', 'Chronometer', 'ProgressBar',
+    'CheckBox', 'Switch', 'RadioButton', 'ViewFlipper', 'ListView',
+    'GridView', 'StackView', 'AdapterViewFlipper', 'AnalogClock', 'TextClock'
+  ]);
+  for (const rel of [
+    'android/app/src/main/res/layout/widget_wird.xml',
+    'android/app/src/main/res/layout/notification_pinned_compact.xml',
+    'android/app/src/main/res/layout/notification_pinned_expanded.xml'
+  ]) {
+    const xml = fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const tags = [...xml.matchAll(/<([A-Za-z0-9_.]+)(?=[\s/>])/g)].map((m) => m[1]);
+    for (const tag of tags) {
+      assert.ok(allowedRemoteViewTags.has(tag), `${rel}: <${tag}> is not allowed in Android RemoteViews`);
+    }
+  }
+}
+
 console.log(`OK: ${payload.alarms.length} alarms (${adhans.length} adhan, ${pres.length} pre, ${reminders.length} salawat, ${daily.length} daily), followup ${byType('followup').length}, pinned next: ${payload.pinned.states[0].name} ${payload.pinned.states[0].timeText}`);

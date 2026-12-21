@@ -4,7 +4,9 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -24,26 +26,64 @@ import org.json.JSONObject;
  */
 public class WirdWidgetProvider extends AppWidgetProvider {
 
+    private static final String TAG = "WirdWidget";
+
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int id : appWidgetIds) {
             try {
                 appWidgetManager.updateAppWidget(id, buildViews(context));
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                Log.e(TAG, "Failed updating widget id=" + id, e);
+                try {
+                    appWidgetManager.updateAppWidget(id, buildFallbackViews(context));
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager,
+                                          int appWidgetId, Bundle newOptions) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
+        try {
+            appWidgetManager.updateAppWidget(appWidgetId, buildViews(context));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed resizing widget id=" + appWidgetId, e);
         }
     }
 
     public static void updateAll(Context context) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        if (manager == null) return;
-        int[] ids = manager.getAppWidgetIds(new ComponentName(context, WirdWidgetProvider.class));
-        if (ids == null || ids.length == 0) return;
-        RemoteViews views = buildViews(context);
-        for (int id : ids) {
-            try {
-                manager.updateAppWidget(id, views);
-            } catch (Exception ignored) {}
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            if (manager == null) return;
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, WirdWidgetProvider.class));
+            if (ids == null || ids.length == 0) return;
+            RemoteViews views = buildViews(context);
+            for (int id : ids) {
+                try {
+                    manager.updateAppWidget(id, views);
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed updating widget id=" + id, e);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "updateAll failed", e);
         }
+    }
+
+    private static RemoteViews buildFallbackViews(Context context) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_wird);
+        views.setTextViewText(R.id.widget_label, "وِرد");
+        views.setTextViewText(R.id.widget_name, "مواقيت الصلاة والذكر");
+        views.setViewVisibility(R.id.widget_city, View.GONE);
+        views.setViewVisibility(R.id.widget_countdown_box, View.GONE);
+        views.setViewVisibility(R.id.widget_day, View.GONE);
+        views.setTextViewText(R.id.widget_dhikr, "افتح تطبيق وِرد لتحديث مواقيت الصلاة");
+        views.setViewVisibility(R.id.widget_dhikr_source, View.GONE);
+        views.setOnClickPendingIntent(R.id.widget_root,
+            NotifyStore.openAppIntent(context, "home", 7120));
+        return views;
     }
 
     public static int widgetCount(Context context) {
